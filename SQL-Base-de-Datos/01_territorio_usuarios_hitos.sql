@@ -93,14 +93,13 @@ CREATE TABLE guia (
     idiomas_dominados    VARCHAR(150)   NOT NULL,
     tarifa_hora          NUMERIC(10, 2) NOT NULL
         CONSTRAINT chk_guia_tarifa_hora CHECK (tarifa_hora > 0),
-    zona_asignada        VARCHAR(100)   NOT NULL
+    zona_asignada        VARCHAR(80)    NOT NULL
         CONSTRAINT chk_guia_zona_no_vacia CHECK (length(trim(zona_asignada)) > 0),
     nombre_estado        VARCHAR(80)    NOT NULL,
-    nombre_municipio     VARCHAR(80)    NOT NULL,
     id_usuario           INT            NOT NULL UNIQUE,
     PRIMARY KEY (nro_rtn, cod_licencia),
     FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario),
-    FOREIGN KEY (nombre_estado, nombre_municipio)
+    FOREIGN KEY (nombre_estado, zona_asignada)
         REFERENCES municipio(nombre_estado, nombre_municipio)
 );
 
@@ -489,7 +488,7 @@ BEGIN
             (SELECT COUNT(*)
              FROM guia g
              WHERE g.nombre_estado = p.nombre_estado
-               AND g.nombre_municipio = p.nombre_municipio) AS total_guias,
+               AND g.zona_asignada = p.nombre_municipio) AS total_guias,
             (SELECT COUNT(DISTINCT cd.rif_comercio)
              FROM credencial_digital cd
              WHERE cd.hito_estado = p.nombre_estado
@@ -649,9 +648,8 @@ CREATE OR REPLACE PROCEDURE sp_registrar_guia(
     p_especialidades       TEXT,
     p_idiomas_dominados    VARCHAR(150),
     p_tarifa_hora          NUMERIC(10, 2),
-    p_zona_asignada        VARCHAR(100),
+    p_zona_asignada        VARCHAR(80),
     p_nombre_estado        VARCHAR(80),
-    p_nombre_municipio     VARCHAR(80),
     INOUT p_id_usuario     INT DEFAULT NULL
 )
 LANGUAGE plpgsql AS $$
@@ -663,11 +661,11 @@ BEGIN
     INSERT INTO guia (
         nro_rtn, cod_licencia, acreditacion_oficial, anos_trayectoria,
         especialidades, idiomas_dominados, tarifa_hora, zona_asignada,
-        nombre_estado, nombre_municipio, id_usuario
+        nombre_estado, id_usuario
     ) VALUES (
         p_nro_rtn, p_cod_licencia, p_acreditacion_oficial, p_anos_trayectoria,
         p_especialidades, p_idiomas_dominados, p_tarifa_hora, p_zona_asignada,
-        p_nombre_estado, p_nombre_municipio, p_id_usuario
+        p_nombre_estado, p_id_usuario
     );
 END;
 $$;
