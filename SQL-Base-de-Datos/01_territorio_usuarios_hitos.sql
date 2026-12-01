@@ -64,10 +64,8 @@ CREATE TABLE usuario (
 
 CREATE TABLE visitante (
     id_usuario                     INT          PRIMARY KEY,
-    cedula                         VARCHAR(20)  UNIQUE
-        CONSTRAINT chk_visitante_cedula_no_vacia CHECK (cedula IS NULL OR length(trim(cedula)) > 0),
-    pasaporte                      VARCHAR(30)  UNIQUE
-        CONSTRAINT chk_visitante_pasaporte_no_vacio CHECK (pasaporte IS NULL OR length(trim(pasaporte)) > 0),
+    cedula                         VARCHAR(20)  UNIQUE,
+    pasaporte                      VARCHAR(30)  UNIQUE,
     nombres                        VARCHAR(100) NOT NULL,
     apellidos                      VARCHAR(100) NOT NULL,
     pais_origen                    VARCHAR(80)  NOT NULL,
@@ -75,11 +73,6 @@ CREATE TABLE visitante (
     telf_emergencia                VARCHAR(25)  NOT NULL,
     grupo_sanguineo                VARCHAR(10),
     especificaciones_accesibilidad TEXT,
-    CONSTRAINT chk_visitante_cedula_o_pasaporte CHECK (
-        (cedula IS NOT NULL AND pasaporte IS NULL)
-        OR
-        (cedula IS NULL AND pasaporte IS NOT NULL)
-    ),
     FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario)
 );
 
@@ -148,10 +141,6 @@ CREATE TABLE hito_turistico (
     longitud         NUMERIC(10, 7) NOT NULL
         CONSTRAINT chk_hito_longitud CHECK (longitud BETWEEN -180 AND 180),
     altitud          NUMERIC(8, 2)  NOT NULL,
-    CONSTRAINT chk_hito_horario_coherente CHECK (
-        es_libre_acceso = TRUE
-        OR (horario_visita IS NOT NULL AND length(trim(horario_visita)) > 0)
-    ),
     PRIMARY KEY (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito),
     FOREIGN KEY (nombre_estado, nombre_municipio, nombre_parroquia)
         REFERENCES parroquia(nombre_estado, nombre_municipio, nombre_parroquia)
@@ -186,15 +175,6 @@ CREATE TABLE credencial_digital (
     rif_comercio       VARCHAR(20),
     guia_nro_rtn       VARCHAR(30),
     guia_cod_licencia  VARCHAR(30),
-    CONSTRAINT chk_credencial_validador_exclusivo CHECK (
-        NOT (rif_comercio IS NOT NULL AND (guia_nro_rtn IS NOT NULL OR guia_cod_licencia IS NOT NULL))
-        AND ((guia_nro_rtn IS NULL) = (guia_cod_licencia IS NULL))
-        AND (
-            estado <> 'canjeado'
-            OR (rif_comercio IS NOT NULL)
-            OR (guia_nro_rtn IS NOT NULL AND guia_cod_licencia IS NOT NULL)
-        )
-    ),
     FOREIGN KEY (id_visitante)
         REFERENCES visitante(id_usuario),
     FOREIGN KEY (hito_estado, hito_municipio, hito_parroquia, nombre_hito)
@@ -379,7 +359,7 @@ DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW
 EXECUTE FUNCTION fn_verificar_hito_tiene_categoria();
 
--- 2.4. Regla 4.2.27: Canje único de Credencial Digital dentro del horario oficial del Hito
+-- 2.4. Reglas 4.2.27 y 4.2.28: Validación de Credencial Digital (canje único, horario y validador exclusivo)
 CREATE OR REPLACE FUNCTION fn_validar_canje_credencial()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -389,6 +369,15 @@ DECLARE
     v_horas          TEXT[];
     v_hora_visita    TIME;
 BEGIN
+    IF NEW.rif_comercio IS NOT NULL AND (NEW.guia_nro_rtn IS NOT NULL OR NEW.guia_cod_licencia IS NOT NULL) THEN
+        RAISE EXCEPTION 'La credencial "%" no puede tener simultáneamente un comercio y un guía validador (Regla 4.2.28).',
+            NEW.cod_verificacion;
+    END IF;
+
+    IF (NEW.guia_nro_rtn IS NULL) <> (NEW.guia_cod_licencia IS NULL) THEN
+        RAISE EXCEPTION 'Para validar con un guía se deben indicar tanto nro_rtn como cod_licencia (Regla 4.2.28).';
+    END IF;
+
     IF TG_OP = 'UPDATE' AND OLD.estado = 'canjeado' AND NEW.estado = 'canjeado' THEN
         RAISE EXCEPTION 'La credencial "%" ya fue canjeada previamente y no puede reutilizarse (Regla 4.2.27).',
             NEW.cod_verificacion;
@@ -400,6 +389,10 @@ BEGIN
     END IF;
 
     IF NEW.estado = 'canjeado' THEN
+        IF NEW.rif_comercio IS NULL AND NEW.guia_nro_rtn IS NULL THEN
+            RAISE EXCEPTION 'Una credencial canjeada debe tener exactamente un validador (comercio o guía) (Regla 4.2.28).';
+        END IF;
+
         SELECT estado_operativo, es_libre_acceso, horario_visita
         INTO v_estado_op, v_libre_acceso, v_horario_visita
         FROM hito_turistico
@@ -433,6 +426,48 @@ CREATE TRIGGER trg_validar_canje_credencial
 BEFORE INSERT OR UPDATE ON credencial_digital
 FOR EACH ROW
 EXECUTE FUNCTION fn_validar_canje_credencial();
+
+-- 2.4b. Regla 4.2.11: Documento exclusivo del Visitante (cédula o pasaporte)
+CREATE OR REPLACE FUNCTION fn_validar_documento_visitante()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.cedula IS NOT NULL AND length(trim(NEW.cedula)) = 0 THEN
+        RAISE EXCEPTION 'La cédula del visitante no puede estar vacía.';
+    END IF;
+    IF NEW.pasaporte IS NOT NULL AND length(trim(NEW.pasaporte)) = 0 THEN
+        RAISE EXCEPTION 'El pasaporte del visitante no puede estar vacío.';
+    END IF;
+    IF NOT (
+        (NEW.cedula IS NOT NULL AND NEW.pasaporte IS NULL)
+        OR
+        (NEW.cedula IS NULL AND NEW.pasaporte IS NOT NULL)
+    ) THEN
+        RAISE EXCEPTION 'El visitante debe registrar exclusivamente cédula o pasaporte, pero no ambos ni ninguno (Regla 4.2.11).';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_validar_documento_visitante
+BEFORE INSERT OR UPDATE ON visitante
+FOR EACH ROW
+EXECUTE FUNCTION fn_validar_documento_visitante();
+
+-- 2.4c. Validación de horario obligatorio cuando el hito no es de libre acceso
+CREATE OR REPLACE FUNCTION fn_validar_horario_hito()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.es_libre_acceso = FALSE AND (NEW.horario_visita IS NULL OR length(trim(NEW.horario_visita)) = 0) THEN
+        RAISE EXCEPTION 'El hito "%" no es de libre acceso y debe tener un horario_visita definido.', NEW.nombre_hito;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_validar_horario_hito
+BEFORE INSERT OR UPDATE ON hito_turistico
+FOR EACH ROW
+EXECUTE FUNCTION fn_validar_horario_hito();
 
 -- 2.5. Procedimiento almacenado para canjear una Credencial Digital (REQ-CRUD-19)
 CREATE OR REPLACE PROCEDURE sp_canjear_credencial(
