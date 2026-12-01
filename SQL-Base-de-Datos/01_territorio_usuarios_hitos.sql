@@ -2,18 +2,40 @@
 -- PROYECTO: Plataforma de Rutas Turísticas y Culturales de Venezuela
 --           (RutasVenezuela)
 -- MÓDULO:   Mariana Alejandra Cabrera Cisneros (Grupo 7)
--- ENTIDADES: ESTADO, MUNICIPIO, PARROQUIA, USUARIO, VISITANTE, GUIA,
+-- ENTIDADES: ESTADO, MUNICIPIO, PARROQUIA, USUARIO, VISITANTE, GUIA, OPERA_EN,
 --            COMERCIO, INSTITUCION, HITO_TURISTICO, HITO_CATEGORIA,
 --            CREDENCIAL_DIGITAL
 -- MOTOR:    PostgreSQL 19 (Modelo Relacional - Navathe)
 -- ============================================================================
 
 -- ============================================================================
--- SECCIÓN 1: CREACIÓN DE TABLAS 
+-- SECCIÓN 1: SECUENCIAS Y CREACIÓN DE TABLAS (CON CHECKS Y UNIQUE INLINE)
 -- ============================================================================
 
+CREATE SEQUENCE seq_estado_id
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+CREATE SEQUENCE seq_usuario_id
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+CREATE SEQUENCE seq_credencial_cod
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
 CREATE TABLE estado (
-    nombre_estado VARCHAR(80) PRIMARY KEY
+    id_estado     INT         PRIMARY KEY DEFAULT nextval('seq_estado_id'),
+    nombre_estado VARCHAR(80) NOT NULL UNIQUE
 );
 
 CREATE TABLE municipio (
@@ -21,7 +43,6 @@ CREATE TABLE municipio (
     nombre_municipio VARCHAR(80) NOT NULL,
     PRIMARY KEY (nombre_estado, nombre_municipio),
     FOREIGN KEY (nombre_estado) REFERENCES estado(nombre_estado)
-        ON UPDATE CASCADE
 );
 
 CREATE TABLE parroquia (
@@ -31,19 +52,22 @@ CREATE TABLE parroquia (
     PRIMARY KEY (nombre_estado, nombre_municipio, nombre_parroquia),
     FOREIGN KEY (nombre_estado, nombre_municipio)
         REFERENCES municipio(nombre_estado, nombre_municipio)
-        ON UPDATE CASCADE
 );
 
 CREATE TABLE usuario (
-    id_usuario   INT          PRIMARY KEY,
-    contrasena   VARCHAR(255) NOT NULL,
+    id_usuario   INT          PRIMARY KEY DEFAULT nextval('seq_usuario_id'),
+    contrasena   VARCHAR(255) NOT NULL
+        CONSTRAINT chk_usuario_contrasena_no_vacia CHECK (length(trim(contrasena)) > 0),
     tipo_usuario VARCHAR(20)  NOT NULL
+        CONSTRAINT chk_usuario_tipo_valido CHECK (tipo_usuario IN ('Visitante', 'Guia', 'Comercio', 'Institucion'))
 );
 
 CREATE TABLE visitante (
     id_usuario                     INT          PRIMARY KEY,
-    cedula                         VARCHAR(20)  UNIQUE,
-    pasaporte                      VARCHAR(30)  UNIQUE,
+    cedula                         VARCHAR(20)  UNIQUE
+        CONSTRAINT chk_visitante_cedula_no_vacia CHECK (cedula IS NULL OR length(trim(cedula)) > 0),
+    pasaporte                      VARCHAR(30)  UNIQUE
+        CONSTRAINT chk_visitante_pasaporte_no_vacio CHECK (pasaporte IS NULL OR length(trim(pasaporte)) > 0),
     nombres                        VARCHAR(100) NOT NULL,
     apellidos                      VARCHAR(100) NOT NULL,
     pais_origen                    VARCHAR(80)  NOT NULL,
@@ -51,52 +75,67 @@ CREATE TABLE visitante (
     telf_emergencia                VARCHAR(25)  NOT NULL,
     grupo_sanguineo                VARCHAR(10),
     especificaciones_accesibilidad TEXT,
+    CONSTRAINT chk_visitante_cedula_o_pasaporte CHECK (
+        (cedula IS NOT NULL AND pasaporte IS NULL)
+        OR
+        (cedula IS NULL AND pasaporte IS NOT NULL)
+    ),
     FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario)
-        ON DELETE CASCADE
 );
 
 CREATE TABLE guia (
     nro_rtn              VARCHAR(30)    NOT NULL,
     cod_licencia         VARCHAR(30)    NOT NULL,
     acreditacion_oficial VARCHAR(100)   NOT NULL,
-    anos_trayectoria     INT            NOT NULL,
+    anos_trayectoria     INT            NOT NULL
+        CONSTRAINT chk_guia_anos_trayectoria CHECK (anos_trayectoria >= 0),
     especialidades       TEXT           NOT NULL,
     idiomas_dominados    VARCHAR(150)   NOT NULL,
-    tarifa_hora          NUMERIC(10, 2) NOT NULL,
-    zona_asignada        VARCHAR(100)   NOT NULL,
-    nombre_estado        VARCHAR(80)    NOT NULL,
-    nombre_municipio     VARCHAR(80)    NOT NULL,
+    tarifa_hora          NUMERIC(10, 2) NOT NULL
+        CONSTRAINT chk_guia_tarifa_hora CHECK (tarifa_hora > 0),
     id_usuario           INT            NOT NULL UNIQUE,
     PRIMARY KEY (nro_rtn, cod_licencia),
     FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario)
-        ON DELETE CASCADE,
+);
+
+CREATE TABLE opera_en (
+    nro_rtn          VARCHAR(30)  NOT NULL,
+    cod_licencia     VARCHAR(30)  NOT NULL,
+    nombre_estado    VARCHAR(80)  NOT NULL,
+    nombre_municipio VARCHAR(80)  NOT NULL,
+    zona_asignada    VARCHAR(100) NOT NULL
+        CONSTRAINT chk_opera_en_zona_no_vacia CHECK (length(trim(zona_asignada)) > 0),
+    PRIMARY KEY (nro_rtn, cod_licencia, nombre_estado, nombre_municipio, zona_asignada),
+    FOREIGN KEY (nro_rtn, cod_licencia)
+        REFERENCES guia(nro_rtn, cod_licencia),
     FOREIGN KEY (nombre_estado, nombre_municipio)
         REFERENCES municipio(nombre_estado, nombre_municipio)
-        ON UPDATE CASCADE
 );
 
 CREATE TABLE comercio (
-    rif                   VARCHAR(20)  PRIMARY KEY,
-    razon_social          VARCHAR(150) NOT NULL,
+    rif                   VARCHAR(20)  NOT NULL UNIQUE,
+    razon_social          VARCHAR(150) NOT NULL UNIQUE,
     categoria_comercial   VARCHAR(80)  NOT NULL,
-    aforo                 INT          NOT NULL,
-    nro_permiso_sanitario VARCHAR(50)  NOT NULL,
+    aforo                 INT          NOT NULL
+        CONSTRAINT chk_comercio_aforo CHECK (aforo > 0),
+    nro_permiso_sanitario VARCHAR(50)  NOT NULL
+        CONSTRAINT chk_comercio_permiso_sanitario CHECK (length(trim(nro_permiso_sanitario)) > 0),
     horario_atencion      VARCHAR(100) NOT NULL,
     cuenta_bancaria       VARCHAR(30)  NOT NULL,
     id_usuario            INT          NOT NULL UNIQUE,
+    PRIMARY KEY (rif, razon_social),
     FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario)
-        ON DELETE CASCADE
 );
 
 CREATE TABLE institucion (
     rif                  VARCHAR(20)  PRIMARY KEY,
-    denominacion_oficial VARCHAR(150) NOT NULL,
-    nivel_territorial    VARCHAR(20)  NOT NULL,
+    denominacion_oficial VARCHAR(150) NOT NULL UNIQUE,
+    nivel_territorial    VARCHAR(20)  NOT NULL
+        CONSTRAINT chk_institucion_nivel_territorial CHECK (nivel_territorial IN ('nacional', 'estatal', 'municipal')),
     funcionario_enlace   VARCHAR(120) NOT NULL,
     decreto_adscripcion  VARCHAR(120) NOT NULL,
     id_usuario           INT          NOT NULL UNIQUE,
     FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario)
-        ON DELETE CASCADE
 );
 
 CREATE TABLE hito_turistico (
@@ -104,18 +143,28 @@ CREATE TABLE hito_turistico (
     nombre_municipio VARCHAR(80)    NOT NULL,
     nombre_parroquia VARCHAR(80)    NOT NULL,
     nombre_hito      VARCHAR(120)   NOT NULL,
-    estado_operativo VARCHAR(35)    NOT NULL,
-    hora_apertura    TIME,
-    hora_cierre      TIME,
+    estado_operativo VARCHAR(35)    NOT NULL
+        CONSTRAINT chk_hito_estado_operativo CHECK (estado_operativo IN (
+            'Disponible',
+            'En restauración',
+            'Clausurado temporalmente',
+            'Cerrado permanentemente'
+        )),
+    horario_visita   VARCHAR(100),
     es_libre_acceso  BOOLEAN        NOT NULL,
     descripcion      TEXT           NOT NULL,
-    latitud          NUMERIC(10, 7) NOT NULL,
-    longitud         NUMERIC(10, 7) NOT NULL,
+    latitud          NUMERIC(10, 7) NOT NULL
+        CONSTRAINT chk_hito_latitud CHECK (latitud BETWEEN -90 AND 90),
+    longitud         NUMERIC(10, 7) NOT NULL
+        CONSTRAINT chk_hito_longitud CHECK (longitud BETWEEN -180 AND 180),
     altitud          NUMERIC(8, 2)  NOT NULL,
+    CONSTRAINT chk_hito_horario_coherente CHECK (
+        es_libre_acceso = TRUE
+        OR (horario_visita IS NOT NULL AND length(trim(horario_visita)) > 0)
+    ),
     PRIMARY KEY (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito),
     FOREIGN KEY (nombre_estado, nombre_municipio, nombre_parroquia)
         REFERENCES parroquia(nombre_estado, nombre_municipio, nombre_parroquia)
-        ON UPDATE CASCADE
 );
 
 CREATE TABLE hito_categoria (
@@ -123,21 +172,23 @@ CREATE TABLE hito_categoria (
     nombre_municipio VARCHAR(80)  NOT NULL,
     nombre_parroquia VARCHAR(80)  NOT NULL,
     nombre_hito      VARCHAR(120) NOT NULL,
-    categoria        VARCHAR(30)  NOT NULL,
+    categoria        VARCHAR(30)  NOT NULL
+        CONSTRAINT chk_hito_categoria_dominio CHECK (categoria IN ('hito_turistico', 'hito_cultural', 'hito_natural')),
     PRIMARY KEY (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, categoria),
     FOREIGN KEY (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
         REFERENCES hito_turistico(nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
-        ON UPDATE CASCADE
-        ON DELETE CASCADE
 );
 
 CREATE TABLE credencial_digital (
+    cod_verificacion   VARCHAR(40)    PRIMARY KEY DEFAULT ('RV-' || LPAD(nextval('seq_credencial_cod')::TEXT, 6, '0')),
     id_visitante       INT            NOT NULL,
-    cod_verificacion   VARCHAR(40)    NOT NULL,
     fecha_hora_visita  TIMESTAMP      NOT NULL,
-    monto_abonado      NUMERIC(10, 2) NOT NULL,
-    cant_beneficiarios INT            NOT NULL,
-    estado             VARCHAR(20)    NOT NULL,
+    monto_abonado      NUMERIC(10, 2) NOT NULL
+        CONSTRAINT chk_credencial_monto_abonado CHECK (monto_abonado >= 0),
+    cant_beneficiarios INT            NOT NULL
+        CONSTRAINT chk_credencial_cant_beneficiarios CHECK (cant_beneficiarios >= 1),
+    estado             VARCHAR(20)    NOT NULL
+        CONSTRAINT chk_credencial_estado CHECK (estado IN ('emitido', 'canjeado', 'cancelado', 'vencido')),
     hito_estado        VARCHAR(80)    NOT NULL,
     hito_municipio     VARCHAR(80)    NOT NULL,
     hito_parroquia     VARCHAR(80)    NOT NULL,
@@ -145,132 +196,30 @@ CREATE TABLE credencial_digital (
     rif_comercio       VARCHAR(20),
     guia_nro_rtn       VARCHAR(30),
     guia_cod_licencia  VARCHAR(30),
-    PRIMARY KEY (id_visitante, cod_verificacion),
+    CONSTRAINT chk_credencial_validador_exclusivo CHECK (
+        NOT (rif_comercio IS NOT NULL AND (guia_nro_rtn IS NOT NULL OR guia_cod_licencia IS NOT NULL))
+        AND ((guia_nro_rtn IS NULL) = (guia_cod_licencia IS NULL))
+        AND (
+            estado <> 'canjeado'
+            OR (rif_comercio IS NOT NULL)
+            OR (guia_nro_rtn IS NOT NULL AND guia_cod_licencia IS NOT NULL)
+        )
+    ),
     FOREIGN KEY (id_visitante)
-        REFERENCES visitante(id_usuario)
-        ON UPDATE CASCADE,
+        REFERENCES visitante(id_usuario),
     FOREIGN KEY (hito_estado, hito_municipio, hito_parroquia, nombre_hito)
-        REFERENCES hito_turistico(nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
-        ON UPDATE CASCADE,
+        REFERENCES hito_turistico(nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito),
     FOREIGN KEY (rif_comercio)
-        REFERENCES comercio(rif)
-        ON UPDATE CASCADE,
+        REFERENCES comercio(rif),
     FOREIGN KEY (guia_nro_rtn, guia_cod_licencia)
         REFERENCES guia(nro_rtn, cod_licencia)
-        ON UPDATE CASCADE
 );
 
 -- ============================================================================
--- SECCIÓN 2: SECUENCIAS Y RESTRICCIONES EXPLÍCITAS CON ALTER TABLE
---            (Módulo Mariana Alejandra Cabrera Cisneros)
+-- SECCIÓN 2: FUNCIONES, TRIGGERS, PROCEDIMIENTOS Y VISTAS (PL/pgSQL)
 -- ============================================================================
 
-CREATE SEQUENCE seq_usuario_id
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-ALTER TABLE usuario
-    ALTER COLUMN id_usuario SET DEFAULT nextval('seq_usuario_id');
-
-ALTER SEQUENCE seq_usuario_id OWNED BY usuario.id_usuario;
-
-CREATE SEQUENCE seq_credencial_cod
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-ALTER TABLE credencial_digital
-    ALTER COLUMN cod_verificacion SET DEFAULT ('RV-' || LPAD(nextval('seq_credencial_cod')::TEXT, 6, '0'));
-
-ALTER SEQUENCE seq_credencial_cod OWNED BY credencial_digital.cod_verificacion;
-
-ALTER TABLE usuario
-    ADD CONSTRAINT chk_usuario_contrasena_no_vacia
-        CHECK (length(trim(contrasena)) > 0),
-    ADD CONSTRAINT chk_usuario_tipo_valido
-        CHECK (tipo_usuario IN ('Visitante', 'Guia', 'Comercio', 'Institucion'));
-
-ALTER TABLE visitante
-    ADD CONSTRAINT chk_visitante_cedula_o_pasaporte
-        CHECK (
-            (cedula IS NOT NULL AND pasaporte IS NULL)
-            OR
-            (cedula IS NULL AND pasaporte IS NOT NULL)
-        ),
-    ADD CONSTRAINT chk_visitante_cedula_no_vacia
-        CHECK (cedula IS NULL OR length(trim(cedula)) > 0),
-    ADD CONSTRAINT chk_visitante_pasaporte_no_vacio
-        CHECK (pasaporte IS NULL OR length(trim(pasaporte)) > 0);
-
-ALTER TABLE guia
-    ADD CONSTRAINT chk_guia_anos_trayectoria
-        CHECK (anos_trayectoria >= 0),
-    ADD CONSTRAINT chk_guia_tarifa_hora
-        CHECK (tarifa_hora > 0);
-
-ALTER TABLE comercio
-    ADD CONSTRAINT uq_comercio_razon_social
-        UNIQUE (razon_social),
-    ADD CONSTRAINT chk_comercio_aforo
-        CHECK (aforo > 0),
-    ADD CONSTRAINT chk_comercio_permiso_sanitario
-        CHECK (length(trim(nro_permiso_sanitario)) > 0);
-
-ALTER TABLE institucion
-    ADD CONSTRAINT uq_institucion_denominacion_oficial
-        UNIQUE (denominacion_oficial),
-    ADD CONSTRAINT chk_institucion_nivel_territorial
-        CHECK (nivel_territorial IN ('nacional', 'estatal', 'municipal'));
-
-ALTER TABLE hito_turistico
-    ADD CONSTRAINT chk_hito_estado_operativo
-        CHECK (estado_operativo IN (
-            'Disponible',
-            'En restauración',
-            'Clausurado temporalmente',
-            'Cerrado permanentemente'
-        )),
-    ADD CONSTRAINT chk_hito_latitud
-        CHECK (latitud BETWEEN -90 AND 90),
-    ADD CONSTRAINT chk_hito_longitud
-        CHECK (longitud BETWEEN -180 AND 180),
-    ADD CONSTRAINT chk_hito_horario_coherente
-        CHECK (
-            es_libre_acceso = TRUE
-            OR (hora_apertura IS NOT NULL AND hora_cierre IS NOT NULL AND hora_cierre > hora_apertura)
-        );
-
-ALTER TABLE hito_categoria
-    ADD CONSTRAINT chk_hito_categoria_dominio
-        CHECK (categoria IN ('hito_turistico', 'hito_cultural', 'hito_natural'));
-
-ALTER TABLE credencial_digital
-    ADD CONSTRAINT chk_credencial_estado
-        CHECK (estado IN ('emitido', 'canjeado', 'cancelado', 'vencido')),
-    ADD CONSTRAINT chk_credencial_monto_abonado
-        CHECK (monto_abonado >= 0),
-    ADD CONSTRAINT chk_credencial_cant_beneficiarios
-        CHECK (cant_beneficiarios >= 1),
-    ADD CONSTRAINT chk_credencial_validador_exclusivo
-        CHECK (
-            estado <> 'canjeado'
-            OR (
-                (rif_comercio IS NOT NULL AND guia_nro_rtn IS NULL AND guia_cod_licencia IS NULL)
-                OR
-                (rif_comercio IS NULL AND guia_nro_rtn IS NOT NULL AND guia_cod_licencia IS NOT NULL)
-            )
-        );
-
--- ============================================================================
--- SECCIÓN 3: FUNCIONES Y TRIGGERS AUTOMATIZADOS (PL/pgSQL)
--- ============================================================================
-
--- 3.1. Regla 4.2.2: Todo Estado debe poseer al menos un Municipio asociado
+-- 2.1. Regla 4.2.2: Todo Estado debe poseer al menos un Municipio asociado
 CREATE OR REPLACE FUNCTION fn_verificar_estado_tiene_municipio()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -305,17 +254,12 @@ DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW
 EXECUTE FUNCTION fn_verificar_estado_tiene_municipio();
 
--- 3.2. Regla 4.2.8: Especialización Total y Disjunta (d, t) de USUARIO
+-- 2.2. Regla 4.2.8: Especialización Total y Disjunta (d, t) de USUARIO
 CREATE OR REPLACE FUNCTION fn_verificar_especializacion_total_usuario()
 RETURNS TRIGGER AS $$
 DECLARE
     v_total INT := 0;
-    v_esperado VARCHAR(20);
 BEGIN
-    SELECT tipo_usuario INTO v_esperado
-    FROM usuario
-    WHERE id_usuario = NEW.id_usuario;
-
     SELECT
         (SELECT COUNT(*) FROM visitante   WHERE id_usuario = NEW.id_usuario) +
         (SELECT COUNT(*) FROM guia        WHERE id_usuario = NEW.id_usuario) +
@@ -394,7 +338,7 @@ CREATE TRIGGER trg_institucion_disjunto
 BEFORE INSERT OR UPDATE OF id_usuario ON institucion
 FOR EACH ROW EXECUTE FUNCTION fn_verificar_disjuncion_subclase_usuario('Institucion');
 
--- 3.3. Regla 4.2.24: Todo Hito Turístico debe tener entre 1 y 3 categorías
+-- 2.3. Regla 4.2.24: Todo Hito Turístico debe tener entre 1 y 3 categorías
 CREATE OR REPLACE FUNCTION fn_verificar_hito_tiene_categoria()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -445,15 +389,15 @@ DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW
 EXECUTE FUNCTION fn_verificar_hito_tiene_categoria();
 
--- 3.4. Regla 4.2.27: Canje único de Credencial Digital dentro del horario oficial del Hito
+-- 2.4. Regla 4.2.27: Canje único de Credencial Digital dentro del horario oficial del Hito
 CREATE OR REPLACE FUNCTION fn_validar_canje_credencial()
 RETURNS TRIGGER AS $$
 DECLARE
-    v_estado_op     VARCHAR(35);
-    v_libre_acceso  BOOLEAN;
-    v_apertura      TIME;
-    v_cierre        TIME;
-    v_hora_visita   TIME;
+    v_estado_op      VARCHAR(35);
+    v_libre_acceso   BOOLEAN;
+    v_horario_visita VARCHAR(100);
+    v_horas          TEXT[];
+    v_hora_visita    TIME;
 BEGIN
     IF TG_OP = 'UPDATE' AND OLD.estado = 'canjeado' AND NEW.estado = 'canjeado' THEN
         RAISE EXCEPTION 'La credencial "%" ya fue canjeada previamente y no puede reutilizarse (Regla 4.2.27).',
@@ -466,8 +410,8 @@ BEGIN
     END IF;
 
     IF NEW.estado = 'canjeado' THEN
-        SELECT estado_operativo, es_libre_acceso, hora_apertura, hora_cierre
-        INTO v_estado_op, v_libre_acceso, v_apertura, v_cierre
+        SELECT estado_operativo, es_libre_acceso, horario_visita
+        INTO v_estado_op, v_libre_acceso, v_horario_visita
         FROM hito_turistico
         WHERE nombre_estado = NEW.hito_estado
           AND nombre_municipio = NEW.hito_municipio
@@ -480,10 +424,13 @@ BEGIN
         END IF;
 
         IF NOT v_libre_acceso THEN
-            v_hora_visita := NEW.fecha_hora_visita::TIME;
-            IF v_hora_visita < v_apertura OR v_hora_visita > v_cierre THEN
-                RAISE EXCEPTION 'La hora de visita (%) está fuera del horario autorizado del hito (% - %) (Regla 4.2.27).',
-                    v_hora_visita, v_apertura, v_cierre;
+            v_horas := regexp_match(v_horario_visita, '(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})');
+            IF v_horas IS NOT NULL THEN
+                v_hora_visita := NEW.fecha_hora_visita::TIME;
+                IF v_hora_visita < v_horas[1]::TIME OR v_hora_visita > v_horas[2]::TIME THEN
+                    RAISE EXCEPTION 'La hora de visita (%) está fuera del horario autorizado del hito (% - %) (Regla 4.2.27).',
+                        v_hora_visita, v_horas[1], v_horas[2];
+                END IF;
             END IF;
         END IF;
     END IF;
@@ -497,9 +444,8 @@ BEFORE INSERT OR UPDATE ON credencial_digital
 FOR EACH ROW
 EXECUTE FUNCTION fn_validar_canje_credencial();
 
--- 3.5. Procedimiento almacenado para canjear una Credencial Digital (REQ-CRUD-19)
+-- 2.5. Procedimiento almacenado para canjear una Credencial Digital (REQ-CRUD-19)
 CREATE OR REPLACE PROCEDURE sp_canjear_credencial(
-    p_id_visitante      INT,
     p_cod_verificacion  VARCHAR(40),
     p_rif_comercio      VARCHAR(20) DEFAULT NULL,
     p_guia_nro_rtn      VARCHAR(30) DEFAULT NULL,
@@ -512,17 +458,15 @@ BEGIN
         rif_comercio      = p_rif_comercio,
         guia_nro_rtn      = p_guia_nro_rtn,
         guia_cod_licencia = p_guia_cod_licencia
-    WHERE id_visitante = p_id_visitante
-      AND cod_verificacion = p_cod_verificacion;
+    WHERE cod_verificacion = p_cod_verificacion;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'No existe la credencial "%" para el visitante %.',
-            p_cod_verificacion, p_id_visitante;
+        RAISE EXCEPTION 'No existe la credencial "%".', p_cod_verificacion;
     END IF;
 END;
 $$;
 
--- 3.6. Función y Vista Reporte REP-01: Consolidado Demográfico de Usuarios y Actores por Parroquia (Mariana Cabrera)
+-- 2.6. Función y Vista Reporte REP-01: Consolidado Demográfico de Usuarios y Actores por Parroquia (Mariana Cabrera)
 CREATE OR REPLACE FUNCTION fn_reporte_usuarios_por_parroquia(
     p_estado    VARCHAR(80) DEFAULT NULL,
     p_municipio VARCHAR(80) DEFAULT NULL,
@@ -550,10 +494,10 @@ BEGIN
              WHERE cd.hito_estado = p.nombre_estado
                AND cd.hito_municipio = p.nombre_municipio
                AND cd.hito_parroquia = p.nombre_parroquia) AS total_visitantes,
-            (SELECT COUNT(*)
-             FROM guia g
-             WHERE g.nombre_estado = p.nombre_estado
-               AND g.nombre_municipio = p.nombre_municipio) AS total_guias,
+            (SELECT COUNT(DISTINCT (oe.nro_rtn, oe.cod_licencia))
+             FROM opera_en oe
+             WHERE oe.nombre_estado = p.nombre_estado
+               AND oe.nombre_municipio = p.nombre_municipio) AS total_guias,
             (SELECT COUNT(DISTINCT cd.rif_comercio)
              FROM credencial_digital cd
              WHERE cd.hito_estado = p.nombre_estado
@@ -584,7 +528,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE VIEW vw_reporte_usuarios_por_parroquia AS
 SELECT * FROM fn_reporte_usuarios_por_parroquia(NULL, NULL, NULL);
 
--- 3.7. Función y Vista Reporte REP-02: Observatorio de Estado Operativo de Hitos Turísticos por Municipio (Mariana Cabrera)
+-- 2.7. Función y Vista Reporte REP-02: Observatorio de Estado Operativo de Hitos Turísticos por Municipio (Mariana Cabrera)
 CREATE OR REPLACE FUNCTION fn_reporte_estado_hitos(
     p_estado           VARCHAR(80) DEFAULT NULL,
     p_municipio        VARCHAR(80) DEFAULT NULL,
@@ -611,7 +555,7 @@ BEGIN
         h.estado_operativo,
         CASE
             WHEN h.es_libre_acceso THEN 'Libre acceso'
-            ELSE TO_CHAR(h.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(h.hora_cierre, 'HH24:MI')
+            ELSE COALESCE(h.horario_visita::TEXT, 'Sin horario')
         END,
         (SELECT COUNT(*)
          FROM credencial_digital cd
@@ -632,7 +576,7 @@ BEGIN
     GROUP BY
         h.nombre_estado, h.nombre_municipio, h.nombre_parroquia,
         h.nombre_hito, h.estado_operativo, h.es_libre_acceso,
-        h.hora_apertura, h.hora_cierre
+        h.horario_visita
     ORDER BY h.nombre_estado, h.nombre_municipio, h.nombre_parroquia, h.nombre_hito;
 END;
 $$ LANGUAGE plpgsql;
@@ -640,7 +584,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE VIEW vw_reporte_estado_hitos AS
 SELECT * FROM fn_reporte_estado_hitos(NULL, NULL, NULL);
 
--- 3.8. Automatización REQ-CRUD-18: Generación automática de código y estado inicial en Credencial Digital
+-- 2.8. Automatización REQ-CRUD-18: Generación automática de código y estado inicial en Credencial Digital
 CREATE OR REPLACE FUNCTION fn_preparar_emision_credencial()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -661,7 +605,7 @@ BEFORE INSERT ON credencial_digital
 FOR EACH ROW
 EXECUTE FUNCTION fn_preparar_emision_credencial();
 
--- 3.9. Automatización REQ-CRUD-20: Vencimiento automático de credenciales expiradas
+-- 2.9. Automatización REQ-CRUD-20: Vencimiento automático de credenciales expiradas
 CREATE OR REPLACE PROCEDURE sp_vencer_credenciales_expiradas()
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -672,7 +616,7 @@ BEGIN
 END;
 $$;
 
--- 3.10. Procedimientos atómicos de registro de Usuarios y Hitos (Gestión de Usuarios y REQ-CRUD-05)
+-- 2.10. Procedimientos atómicos de registro de Usuarios y Hitos (Gestión de Usuarios y REQ-CRUD-05)
 CREATE OR REPLACE PROCEDURE sp_registrar_visitante(
     p_contrasena                     VARCHAR(255),
     p_cedula                         VARCHAR(20),
@@ -713,9 +657,9 @@ CREATE OR REPLACE PROCEDURE sp_registrar_guia(
     p_especialidades       TEXT,
     p_idiomas_dominados    VARCHAR(150),
     p_tarifa_hora          NUMERIC(10, 2),
-    p_zona_asignada        VARCHAR(100),
     p_nombre_estado        VARCHAR(80),
     p_nombre_municipio     VARCHAR(80),
+    p_zona_asignada        VARCHAR(100),
     INOUT p_id_usuario     INT DEFAULT NULL
 )
 LANGUAGE plpgsql AS $$
@@ -726,12 +670,16 @@ BEGIN
 
     INSERT INTO guia (
         nro_rtn, cod_licencia, acreditacion_oficial, anos_trayectoria,
-        especialidades, idiomas_dominados, tarifa_hora, zona_asignada,
-        nombre_estado, nombre_municipio, id_usuario
+        especialidades, idiomas_dominados, tarifa_hora, id_usuario
     ) VALUES (
         p_nro_rtn, p_cod_licencia, p_acreditacion_oficial, p_anos_trayectoria,
-        p_especialidades, p_idiomas_dominados, p_tarifa_hora, p_zona_asignada,
-        p_nombre_estado, p_nombre_municipio, p_id_usuario
+        p_especialidades, p_idiomas_dominados, p_tarifa_hora, p_id_usuario
+    );
+
+    INSERT INTO opera_en (
+        nro_rtn, cod_licencia, nombre_estado, nombre_municipio, zona_asignada
+    ) VALUES (
+        p_nro_rtn, p_cod_licencia, p_nombre_estado, p_nombre_municipio, p_zona_asignada
     );
 END;
 $$;
@@ -794,8 +742,7 @@ CREATE OR REPLACE PROCEDURE sp_registrar_hito(
     p_nombre_parroquia VARCHAR(80),
     p_nombre_hito      VARCHAR(120),
     p_estado_operativo VARCHAR(35),
-    p_hora_apertura    TIME,
-    p_hora_cierre      TIME,
+    p_horario_visita   VARCHAR(100),
     p_es_libre_acceso  BOOLEAN,
     p_descripcion      TEXT,
     p_latitud          NUMERIC(10, 7),
@@ -809,11 +756,11 @@ DECLARE
 BEGIN
     INSERT INTO hito_turistico (
         nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-        estado_operativo, hora_apertura, hora_cierre, es_libre_acceso,
+        estado_operativo, horario_visita, es_libre_acceso,
         descripcion, latitud, longitud, altitud
     ) VALUES (
         p_nombre_estado, p_nombre_municipio, p_nombre_parroquia, p_nombre_hito,
-        p_estado_operativo, p_hora_apertura, p_hora_cierre, p_es_libre_acceso,
+        p_estado_operativo, p_horario_visita, p_es_libre_acceso,
         p_descripcion, p_latitud, p_longitud, p_altitud
     );
 
