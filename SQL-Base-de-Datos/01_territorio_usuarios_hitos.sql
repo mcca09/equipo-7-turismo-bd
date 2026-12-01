@@ -40,7 +40,8 @@ CREATE TABLE estado (
 
 CREATE TABLE municipio (
     nombre_estado    VARCHAR(80) NOT NULL,
-    nombre_municipio VARCHAR(80) NOT NULL,
+    nombre_municipio VARCHAR(80) NOT NULL
+        CONSTRAINT chk_municipio_nombre_no_vacio CHECK (length(trim(nombre_municipio)) > 0),
     PRIMARY KEY (nombre_estado, nombre_municipio),
     FOREIGN KEY (nombre_estado) REFERENCES estado(nombre_estado)
 );
@@ -93,8 +94,7 @@ CREATE TABLE guia (
     idiomas_dominados    VARCHAR(150)   NOT NULL,
     tarifa_hora          NUMERIC(10, 2) NOT NULL
         CONSTRAINT chk_guia_tarifa_hora CHECK (tarifa_hora > 0),
-    zona_asignada        VARCHAR(80)    NOT NULL
-        CONSTRAINT chk_guia_zona_no_vacia CHECK (length(trim(zona_asignada)) > 0),
+    zona_asignada        VARCHAR(80)    NOT NULL,
     nombre_estado        VARCHAR(80)    NOT NULL,
     id_usuario           INT            NOT NULL UNIQUE,
     PRIMARY KEY (nro_rtn, cod_licencia),
