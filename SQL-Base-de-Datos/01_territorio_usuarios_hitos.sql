@@ -40,8 +40,7 @@ CREATE TABLE estado (
 
 CREATE TABLE municipio (
     nombre_estado    VARCHAR(80) NOT NULL,
-    nombre_municipio VARCHAR(80) NOT NULL
-        CONSTRAINT chk_municipio_nombre_no_vacio CHECK (length(trim(nombre_municipio)) > 0),
+    nombre_municipio VARCHAR(80) NOT NULL,
     PRIMARY KEY (nombre_estado, nombre_municipio),
     FOREIGN KEY (nombre_estado) REFERENCES estado(nombre_estado)
 );
