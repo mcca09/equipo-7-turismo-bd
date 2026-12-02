@@ -793,3 +793,268 @@ BEGIN
     END LOOP;
 END;
 $$;
+
+
+-- ============================================================================
+-- SECCIÓN 3: VISTAS DEL MÓDULO (Mariana Alejandra Cabrera Cisneros)
+-- ============================================================================
+
+-- 3.1. Vista de Cobertura Territorial Jerárquica (REQ-CRUD-02)
+CREATE OR REPLACE VIEW vw_cobertura_territorial AS
+SELECT
+    e.id_estado,
+    e.nombre_estado,
+    m.nombre_municipio,
+    p.nombre_parroquia,
+    (SELECT COUNT(*)
+     FROM hito_turistico h
+     WHERE h.nombre_estado = p.nombre_estado
+       AND h.nombre_municipio = p.nombre_municipio
+       AND h.nombre_parroquia = p.nombre_parroquia) AS total_hitos_parroquia,
+    (SELECT COUNT(*)
+     FROM guia g
+     WHERE g.nombre_estado = m.nombre_estado
+       AND g.zona_asignada = m.nombre_municipio) AS total_guias_municipio
+FROM estado e
+JOIN municipio m
+  ON m.nombre_estado = e.nombre_estado
+LEFT JOIN parroquia p
+  ON p.nombre_estado = m.nombre_estado
+ AND p.nombre_municipio = m.nombre_municipio;
+
+-- 3.2. Vista Unificada de Perfiles de Usuario sin exponer contraseña (Gestión de Usuarios)
+CREATE OR REPLACE VIEW vw_perfil_usuarios AS
+SELECT
+    u.id_usuario,
+    u.tipo_usuario,
+    COALESCE(
+        v.cedula,
+        v.pasaporte,
+        g.nro_rtn || ' / ' || g.cod_licencia,
+        c.rif,
+        i.rif
+    ) AS identificador,
+    COALESCE(
+        v.nombres || ' ' || v.apellidos,
+        g.acreditacion_oficial,
+        c.razon_social,
+        i.denominacion_oficial
+    ) AS nombre_mostrar,
+    CASE u.tipo_usuario
+        WHEN 'Visitante'   THEN 'País: ' || v.pais_origen || ' | Idioma: ' || v.idioma_nativo
+        WHEN 'Guia'        THEN 'Zona: ' || g.zona_asignada || ', ' || g.nombre_estado || ' | Tarifa: ' || g.tarifa_hora
+        WHEN 'Comercio'    THEN 'Categoría: ' || c.categoria_comercial || ' | Aforo: ' || c.aforo
+        WHEN 'Institucion' THEN 'Nivel: ' || i.nivel_territorial || ' | Enlace: ' || i.funcionario_enlace
+    END AS detalle_perfil
+FROM usuario u
+LEFT JOIN visitante v   ON v.id_usuario = u.id_usuario
+LEFT JOIN guia g        ON g.id_usuario = u.id_usuario
+LEFT JOIN comercio c    ON c.id_usuario = u.id_usuario
+LEFT JOIN institucion i ON i.id_usuario = u.id_usuario;
+
+-- 3.3. Vista Ficha Técnica Integral de Hitos Turísticos (REQ-CRUD-06)
+CREATE OR REPLACE VIEW vw_ficha_tecnica_hitos AS
+SELECT
+    h.nombre_estado,
+    h.nombre_municipio,
+    h.nombre_parroquia,
+    h.nombre_hito,
+    COALESCE(STRING_AGG(DISTINCT hc.categoria, ', ' ORDER BY hc.categoria), 'Sin categoría') AS categorias,
+    h.estado_operativo,
+    h.es_libre_acceso,
+    CASE
+        WHEN h.es_libre_acceso THEN 'Libre acceso'
+        ELSE COALESCE(h.horario_visita::TEXT, 'Sin horario')
+    END AS horario_visita,
+    h.descripcion,
+    h.latitud,
+    h.longitud,
+    h.altitud,
+    (SELECT COUNT(*)
+     FROM credencial_digital cd
+     WHERE cd.hito_estado = h.nombre_estado
+       AND cd.hito_municipio = h.nombre_municipio
+       AND cd.hito_parroquia = h.nombre_parroquia
+       AND cd.nombre_hito = h.nombre_hito) AS total_credenciales_emitidas,
+    (SELECT COUNT(*)
+     FROM credencial_digital cd
+     WHERE cd.hito_estado = h.nombre_estado
+       AND cd.hito_municipio = h.nombre_municipio
+       AND cd.hito_parroquia = h.nombre_parroquia
+       AND cd.nombre_hito = h.nombre_hito
+       AND cd.estado = 'canjeado') AS total_credenciales_canjeadas
+FROM hito_turistico h
+LEFT JOIN hito_categoria hc
+  ON hc.nombre_estado = h.nombre_estado
+ AND hc.nombre_municipio = h.nombre_municipio
+ AND hc.nombre_parroquia = h.nombre_parroquia
+ AND hc.nombre_hito = h.nombre_hito
+GROUP BY
+    h.nombre_estado, h.nombre_municipio, h.nombre_parroquia,
+    h.nombre_hito, h.estado_operativo, h.es_libre_acceso,
+    h.horario_visita, h.descripcion, h.latitud, h.longitud, h.altitud;
+
+-- 3.4. Vista Detallada de Credenciales Digitales y Validadores (REQ-CRUD-18 a 20)
+CREATE OR REPLACE VIEW vw_credenciales_digitales_detalle AS
+SELECT
+    cd.cod_verificacion,
+    cd.estado,
+    cd.fecha_hora_visita,
+    cd.monto_abonado,
+    cd.cant_beneficiarios,
+    cd.id_visitante,
+    v.nombres || ' ' || v.apellidos AS visitante_nombre,
+    COALESCE(v.cedula, v.pasaporte) AS visitante_documento,
+    cd.hito_estado,
+    cd.hito_municipio,
+    cd.hito_parroquia,
+    cd.nombre_hito,
+    h.estado_operativo AS hito_estado_operativo,
+    CASE
+        WHEN h.es_libre_acceso THEN 'Libre acceso'
+        ELSE COALESCE(h.horario_visita::TEXT, 'Sin horario')
+    END AS hito_horario_visita,
+    CASE
+        WHEN cd.rif_comercio IS NOT NULL THEN 'Comercio'
+        WHEN cd.guia_nro_rtn IS NOT NULL THEN 'Guia'
+        ELSE 'Sin validar'
+    END AS tipo_validador,
+    COALESCE(
+        c.razon_social,
+        g.nro_rtn || ' / ' || g.cod_licencia,
+        'Pendiente'
+    ) AS validador_nombre
+FROM credencial_digital cd
+JOIN visitante v
+  ON v.id_usuario = cd.id_visitante
+JOIN hito_turistico h
+  ON h.nombre_estado = cd.hito_estado
+ AND h.nombre_municipio = cd.hito_municipio
+ AND h.nombre_parroquia = cd.hito_parroquia
+ AND h.nombre_hito = cd.nombre_hito
+LEFT JOIN comercio c
+  ON c.rif = cd.rif_comercio
+LEFT JOIN guia g
+  ON g.nro_rtn = cd.guia_nro_rtn
+ AND g.cod_licencia = cd.guia_cod_licencia;
+
+-- ============================================================================
+-- SECCIÓN 4: ÍNDICES (Punteros B-Tree para Búsqueda, Filtros y Paginado)
+-- ============================================================================
+
+CREATE INDEX idx_municipio_nombre
+    ON municipio (nombre_municipio);
+
+CREATE INDEX idx_parroquia_nombre
+    ON parroquia (nombre_parroquia);
+
+CREATE INDEX idx_usuario_tipo
+    ON usuario (tipo_usuario);
+
+CREATE INDEX idx_visitante_nombres_apellidos
+    ON visitante (apellidos, nombres);
+
+CREATE INDEX idx_guia_zona
+    ON guia (nombre_estado, zona_asignada);
+
+CREATE INDEX idx_hito_estado_operativo
+    ON hito_turistico (estado_operativo);
+
+CREATE INDEX idx_hito_coordenadas
+    ON hito_turistico (latitud, longitud, altitud);
+
+CREATE INDEX idx_hito_categoria_cat
+    ON hito_categoria (categoria);
+
+CREATE INDEX idx_credencial_visitante_estado
+    ON credencial_digital (id_visitante, estado);
+
+CREATE INDEX idx_credencial_hito_estado
+    ON credencial_digital (hito_estado, hito_municipio, hito_parroquia, nombre_hito, estado);
+
+CREATE INDEX idx_credencial_fecha_visita
+    ON credencial_digital (fecha_hora_visita);
+
+-- ============================================================================
+-- SECCIÓN 5: CURSORES EXPLÍCITOS / PUNTEROS PL/pgSQL (CURSOR y REFCURSOR)
+-- ============================================================================
+
+-- 5.1. Cursor REFCURSOR para Reporte REP-01 (Usuarios por Parroquia)
+CREATE OR REPLACE FUNCTION fn_cursor_usuarios_por_parroquia(
+    p_estado    VARCHAR(80) DEFAULT NULL,
+    p_municipio VARCHAR(80) DEFAULT NULL,
+    p_parroquia VARCHAR(80) DEFAULT NULL,
+    p_cursor    REFCURSOR   DEFAULT 'cur_rep_usuarios'
+)
+RETURNS REFCURSOR AS $$
+BEGIN
+    OPEN p_cursor FOR
+        SELECT *
+        FROM fn_reporte_usuarios_por_parroquia(p_estado, p_municipio, p_parroquia);
+    RETURN p_cursor;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 5.2. Cursor REFCURSOR para Reporte REP-02 (Estado Operativo de Hitos por Municipio)
+CREATE OR REPLACE FUNCTION fn_cursor_hitos_por_municipio(
+    p_estado           VARCHAR(80) DEFAULT NULL,
+    p_municipio        VARCHAR(80) DEFAULT NULL,
+    p_estado_operativo VARCHAR(35) DEFAULT NULL,
+    p_cursor           REFCURSOR   DEFAULT 'cur_rep_hitos'
+)
+RETURNS REFCURSOR AS $$
+BEGIN
+    OPEN p_cursor FOR
+        SELECT *
+        FROM fn_reporte_estado_hitos(p_estado, p_municipio, p_estado_operativo);
+    RETURN p_cursor;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 5.3. Cursor REFCURSOR para Credenciales Digitales de un Visitante (REQ-CRUD-18)
+CREATE OR REPLACE FUNCTION fn_cursor_credenciales_visitante(
+    p_id_visitante INT,
+    p_estado       VARCHAR(20) DEFAULT NULL,
+    p_cursor       REFCURSOR   DEFAULT 'cur_credenciales_visitante'
+)
+RETURNS REFCURSOR AS $$
+BEGIN
+    OPEN p_cursor FOR
+        SELECT *
+        FROM vw_credenciales_digitales_detalle
+        WHERE id_visitante = p_id_visitante
+          AND (p_estado IS NULL OR estado = p_estado)
+        ORDER BY fecha_hora_visita DESC;
+    RETURN p_cursor;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 5.4. Procedimiento con CURSOR explícito FOR UPDATE para vencer credenciales expiradas (REQ-CRUD-20)
+CREATE OR REPLACE PROCEDURE sp_vencer_credenciales_con_cursor(
+    INOUT p_total_vencidas INT DEFAULT 0
+)
+LANGUAGE plpgsql AS $$
+DECLARE
+    cur_expiradas CURSOR FOR
+        SELECT cod_verificacion
+        FROM credencial_digital
+        WHERE estado = 'emitido'
+          AND fecha_hora_visita < NOW()
+        FOR UPDATE;
+    v_cod VARCHAR(40);
+BEGIN
+    p_total_vencidas := 0;
+    OPEN cur_expiradas;
+    LOOP
+        FETCH cur_expiradas INTO v_cod;
+        EXIT WHEN NOT FOUND;
+
+        UPDATE credencial_digital
+        SET estado = 'vencido'
+        WHERE CURRENT OF cur_expiradas;
+
+        p_total_vencidas := p_total_vencidas + 1;
+    END LOOP;
+    CLOSE cur_expiradas;
+END;
+$$;
