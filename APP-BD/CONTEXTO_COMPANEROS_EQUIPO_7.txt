@@ -1,0 +1,192 @@
+================================================================================
+CONTEXTO TÉCNICO Y GUÍA DE INTEGRACIÓN PARA EL EQUIPO 7 — RUTAS VENEZUELA
+================================================================================
+Repositorio: https://github.com/mcca09/equipo-7-turismo-bd
+Motor BD:    PostgreSQL 19 (Base de datos: rutas_venezuela)
+Stack App:   React 19 (Vite) + Node.js (Express + pg)
+Responsable de esta base inicial: Mariana Alejandra Cabrera Cisneros
+================================================================================
+
+1. OBJETIVO DE ESTA ESTRUCTURA MODULAR
+--------------------------------------------------------------------------------
+El proyecto cumple con el requisito del enunciado de utilizar un ambiente único
+y unificado (React + Express + PostgreSQL), pero organizado por carpetas
+independientes por integrante para que:
+  a) Cada integrante desarrolle su módulo sin tocar los archivos de los demás.
+  b) Al hacer Pull Request hacia `develop`, los merges sean limpios y sin
+     conflictos en Git.
+  c) La profesora pueda identificar claramente qué código implementó cada uno.
+
+
+2. ESTADO ACTUAL DE LA BASE DE DATOS (MÓDULO BASE YA CREADO)
+--------------------------------------------------------------------------------
+Script base ya implementado por Mariana en `SQL-Base-de-Datos/01_territorio_usuarios_hitos.sql`:
+
+  Tablas (11):
+    - estado(id_estado PK [seq_estado_id], nombre_estado UNIQUE)
+    - municipio(nombre_estado, nombre_municipio) PK -> FK estado
+    - parroquia(nombre_estado, nombre_municipio, nombre_parroquia) PK -> FK municipio
+    - usuario(id_usuario PK [seq_usuario_id], contrasena, tipo_usuario)
+    - visitante(id_usuario PK, cedula UNIQUE, pasaporte UNIQUE, nombres, apellidos, ...)
+    - guia(nro_rtn, cod_licencia PK, ..., zona_asignada, nombre_estado, id_usuario UNIQUE)
+         -> FK (nombre_estado, zona_asignada) REFERENCES municipio(nombre_estado, nombre_municipio)
+    - comercio(rif UNIQUE, razon_social UNIQUE, PK(rif, razon_social), ..., id_usuario UNIQUE)
+    - institucion(rif PK, denominacion_oficial UNIQUE, ..., id_usuario UNIQUE)
+    - hito_turistico(nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito PK, ...)
+    - hito_categoria(nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, categoria PK)
+    - credencial_digital(cod_verificacion PK [seq_credencial_cod 'RV-000001'], id_visitante, ...)
+
+  Vistas disponibles para consulta directa:
+    - vw_cobertura_territorial
+    - vw_perfil_usuarios (oculta contrasena)
+    - vw_ficha_tecnica_hitos
+    - vw_credenciales_digitales_detalle
+    - vw_reporte_usuarios_por_parroquia (REP-01)
+    - vw_reporte_estado_hitos (REP-02)
+
+  IMPORTANTE SOBRE RESTRICCIONES DEL MÓDULO BASE:
+    - No se usa ON UPDATE CASCADE ni ON DELETE CASCADE en ninguna FK.
+    - Los checks cortos están inline en CREATE TABLE; las validaciones complejas
+      están en triggers BEFORE/AFTER (Reglas 4.2.2, 4.2.8, 4.2.11, 4.2.24, 4.2.27, 4.2.28).
+    - El archivo `APP-BD/database/seed_datos_prueba.sql` contiene datos de prueba
+      realistas de Venezuela para estas 11 tablas.
+
+
+3. CÓMO ARRANCAR EL PROYECTO EN LOCAL (PC DE CADA INTEGRANTE)
+--------------------------------------------------------------------------------
+Requisitos: PostgreSQL 19 + Node.js LTS (v20+).
+
+  Paso 1: En PostgreSQL (pgAdmin o psql), crear la BD `rutas_venezuela` y
+          ejecutar en orden los scripts SQL:
+            01_territorio_usuarios_hitos.sql (Mariana)
+            02_vias_paradas_ra_itinerario.sql (José)
+            03_rutas_promociones_incidencias.sql (Kevin)
+            04_relaciones_cruzadas.sql (integración)
+
+  Paso 2: Configurar credenciales en `APP-BD/backend/.env` (copiar `.env.example`):
+            PORT=4000
+            DB_HOST=localhost
+            DB_PORT=5432
+            DB_NAME=rutas_venezuela
+            DB_USER=postgres
+            DB_PASSWORD=1234
+
+  Paso 3: Desde `APP-BD/`:
+            npm install
+            npm run setup
+            npm run seed      (opcional: carga datos base de Mariana)
+            npm run dev       (levanta API en :4000 y React en :5173)
+
+
+4. ARQUITECTURA DE CARPETAS EN `APP-BD/` Y QUÉ TOCA CADA UNO
+--------------------------------------------------------------------------------
+  APP-BD/
+  ├── backend/src/
+  │   ├── config/db.js              <-- COMPARTIDO (no duplicar conexión pg)
+  │   ├── utils/pgErrors.js         <-- COMPARTIDO (traduce errores SQL/Triggers a HTTP)
+  │   ├── utils/queryHelpers.js     <-- COMPARTIDO (paginado + sortBy whitelist)
+  │   └── modules/
+  │       ├── index.js              <-- SOLO agregar 2 líneas para montar tu módulo
+  │       ├── territorio-hitos/     <-- MARIANA CABRERA (NO TOCAR)
+  │       ├── vias-paradas-ra/      <-- CREAR AQUÍ MÓDULO DE JOSÉ FLORES
+  │       └── rutas-promociones/    <-- CREAR AQUÍ MÓDULO DE KEVIN MONASTERIO
+  └── frontend/src/
+      ├── shared/
+      │   ├── api/httpClient.js     <-- COMPARTIDO (fetch wrapper)
+      │   ├── context/AuthContext.jsx <-- COMPARTIDO (`useAuth()` entrega `user`)
+      │   └── components/
+      │       ├── DataTable.jsx     <-- COMPARTIDO (búsqueda, ordenamiento y paginado)
+      │       ├── ModalSheet.jsx    <-- COMPARTIDO (modales mobile-first)
+      │       └── QrCodeSvg.jsx     <-- COMPARTIDO
+      └── modules/
+          ├── registry.js           <-- SOLO importar y agregar pantallas de tu módulo
+          ├── territorio-hitos/     <-- MARIANA CABRERA (NO TOCAR)
+          ├── vias-paradas-ra/      <-- CREAR AQUÍ PANTALLAS DE JOSÉ FLORES
+          └── rutas-promociones/    <-- CREAR AQUÍ PANTALLAS DE KEVIN MONASTERIO
+
+
+5. GUÍA PASO A PASO PARA JOSÉ FLORES (Módulo: vias-paradas-ra)
+--------------------------------------------------------------------------------
+Rama GitHub (desde `develop`): `app-vias-paradas-ra`
+Requisitos a cubrir en App:
+  - REQ-CRUD-09 a 12: CRUD de Vías (`via`) y Paradas de Transporte (`parada_transporte`),
+    asociación Hito-Parada (`hito_cercana_parada`).
+  - REQ-VA-01: Visor 3D y Realidad Aumentada (`anclaje_geoespacial` vinculado a
+    `hito_turistico` de Mariana; cálculo de distancia 3D).
+  - REQ-VA-03: Bloqueo de paradas/transbordos si la vía adyacente tiene incidencias activas.
+  - Gestión de `itinerario` e `itinerario_visita_hito` del visitante.
+
+Cómo conectarlo en el Backend (`backend/src/modules/vias-paradas-ra/`):
+  1. Crea `vias.service.js`, `vias.controller.js`, `vias.routes.js`, e `index.js`:
+     ```js
+     // backend/src/modules/vias-paradas-ra/index.js
+     import { Router } from 'express';
+     import viasRoutes from './vias/vias.routes.js';
+     const router = Router();
+     router.use('/vias', viasRoutes);
+     export default router;
+     ```
+  2. Reutiliza `pool` / `withTransaction` de `../../config/db.js`,
+     `handlePgError` de `../../utils/pgErrors.js` y
+     `parsePagination` + `buildPaginatedResponse` de `../../utils/queryHelpers.js`.
+  3. En `backend/src/modules/index.js`, descomenta/agrega:
+     ```js
+     import viasParadasRaModule from './vias-paradas-ra/index.js';
+     apiRouter.use('/vias-paradas-ra', viasParadasRaModule);
+     ```
+     Tus endpoints quedarán automáticamente en `/api/vias-paradas-ra/...`
+
+Cómo conectarlo en el Frontend (`frontend/src/modules/vias-paradas-ra/`):
+  1. Crea `api/`, `pages/` y `index.js` exportando `viasParadasRaScreens`:
+     ```js
+     export const viasParadasRaScreens = [
+       { id: 'paradas', title: '9. Paradas e Infraestructura Vial', component: ParadasPage },
+       { id: 'visor-ra', title: '10. Visor 3D y Realidad Aumentada', component: VisorRaPage },
+       { id: 'itinerario', title: '11. Mi Itinerario', component: ItinerarioPage },
+     ];
+     ```
+  2. En `frontend/src/modules/registry.js`, importa `viasParadasRaScreens` y agrégalo a `ALL_SCREENS`.
+  3. Usa `<DataTable />` para todas tus tablas (paginado, ordenamiento por columna y búsqueda).
+  4. Para saber qué usuario está conectado, usa `const { user } = useAuth();`.
+
+
+6. GUÍA PASO A PASO PARA KEVIN MONASTERIO (Módulo: rutas-promociones)
+--------------------------------------------------------------------------------
+Rama GitHub (desde `develop`): `app-rutas-promociones`
+Requisitos a cubrir en App:
+  - REQ-CRUD-13 a 16: Creador y catálogo de Rutas Fijas/Dinámicas (`ruta`,
+    `ruta_compuesta_por_hito` / `detalle_ruta_hito`, `ruta_transcurre_via`).
+  - REQ-CRUD-17: Gestor de Experiencias Promocionales (`experiencia_promocional`
+    vinculado a `comercio`, `guia` y `ruta` de Mariana/Kevin).
+  - REQ-CRUD-21 a 23: Reportar Incidencias (`incidencia` con `id_usuario_reporta`),
+    Confirmar/Resolver Incidencia (solo `institucion`) y Evaluaciones (`evaluacion`).
+  - REQ-VA-02, REQ-VA-04, REQ-VA-05: Recomendador Inteligente, Pasaporte Gamificado
+    y Protocolo SOS (cruzando ficha médica de `visitante`: `grupo_sanguineo`,
+    `telf_emergencia`, `especificaciones_accesibilidad`).
+
+Cómo conectarlo en el Backend (`backend/src/modules/rutas-promociones/`):
+  1. Crea tus subcarpetas (`rutas/`, `promociones/`, `incidencias/`, `evaluaciones/`)
+     y un `index.js`.
+  2. En `backend/src/modules/index.js`, descomenta/agrega:
+     ```js
+     import rutasPromocionesModule from './rutas-promociones/index.js';
+     apiRouter.use('/rutas-promociones', rutasPromocionesModule);
+     ```
+     Tus endpoints quedarán en `/api/rutas-promociones/...`
+
+Cómo conectarlo en el Frontend (`frontend/src/modules/rutas-promociones/`):
+  1. Crea `api/`, `pages/` e `index.js` exportando `rutasPromocionesScreens`.
+  2. Regístralo en `frontend/src/modules/registry.js` dentro de `ALL_SCREENS`.
+  3. Reutiliza `<DataTable />`, `<ModalSheet />`, `apiRequest` y `useAuth()`.
+
+
+7. REGLAS DE GIT / GITHUB PARA EVITAR CONFLICTOS
+--------------------------------------------------------------------------------
+  1. Antes de crear tu rama de App, asegúrate de actualizar `develop` (`git pull`).
+  2. Trabaja SOLO en tu rama (`app-vias-paradas-ra` o `app-rutas-promociones`).
+  3. Nunca edites archivos dentro de `territorio-hitos/` (ni en backend ni en frontend).
+  4. Nunca subas `node_modules/`, `dist/` ni `.env` (ya están bloqueados en `.gitignore`).
+  5. Si editas `backend/src/modules/index.js` o `frontend/src/modules/registry.js`,
+     solo agrega tus 2 líneas de import/registro sin borrar las de tus compañeros.
+  6. Abre Pull Request con `base: develop` <-- `compare: tu-rama`.
+================================================================================
