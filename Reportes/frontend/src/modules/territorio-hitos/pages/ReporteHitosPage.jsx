@@ -18,6 +18,7 @@ export default function ReporteHitosPage({ catalogos, notify, refreshTick = 0 })
   const [estadoOperativo, setEstadoOperativo] = useState('Todos');
   const [categoria, setCategoria] = useState('Todas');
   const [query, setQuery] = useState('');
+  const [mode, setMode] = useState('cursor');
 
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({
@@ -36,7 +37,7 @@ export default function ReporteHitosPage({ catalogos, notify, refreshTick = 0 })
     cerrados: 0,
     total_canjes: 0,
   });
-  const [source, setSource] = useState('fn_reporte_estado_hitos');
+  const [source, setSource] = useState('fn_cursor_hitos_por_municipio (REFCURSOR)');
   const [loading, setLoading] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [error, setError] = useState('');
@@ -68,7 +69,7 @@ export default function ReporteHitosPage({ catalogos, notify, refreshTick = 0 })
       estado_operativo: overrides.estado_operativo ?? estadoOperativo,
       categoria: overrides.categoria ?? categoria,
       q: overrides.q ?? query,
-      mode: 'function',
+      mode: overrides.mode ?? mode,
       sortBy: overrides.sortBy ?? meta.sortBy,
       sortDir: overrides.sortDir ?? meta.sortDir,
       page: overrides.page ?? meta.page,
@@ -80,6 +81,7 @@ export default function ReporteHitosPage({ catalogos, notify, refreshTick = 0 })
       estadoOperativo,
       categoria,
       query,
+      mode,
       meta.sortBy,
       meta.sortDir,
       meta.page,
@@ -117,7 +119,7 @@ export default function ReporteHitosPage({ catalogos, notify, refreshTick = 0 })
 
   useEffect(() => {
     fetchReport({ page: 1 });
-  }, [idEstado, idMunicipio, estadoOperativo, categoria, query, refreshTick]);
+  }, [idEstado, idMunicipio, estadoOperativo, categoria, query, mode, refreshTick]);
 
   const handleEstadoChange = (newIdEstado) => {
     setIdEstado(newIdEstado);
@@ -461,6 +463,22 @@ export default function ReporteHitosPage({ catalogos, notify, refreshTick = 0 })
           </div>
 
           <div className="toolbar-actions">
+            <button
+              type="button"
+              className={`btn-sm ${mode === 'cursor' ? 'active' : ''}`}
+              onClick={() => setMode('cursor')}
+              title="Consultar mediante cursor explícito REFCURSOR (fn_cursor_hitos_por_municipio)"
+            >
+              Cursor REFCURSOR
+            </button>
+            <button
+              type="button"
+              className={`btn-sm ${mode === 'function' ? 'active' : ''}`}
+              onClick={() => setMode('function')}
+              title="Consultar mediante fn_reporte_estado_hitos"
+            >
+              Función SQL
+            </button>
             <button type="button" className="btn-outline" onClick={handleExportCsv}>
               <NavIcon name="download" size={15} />
               <span>CSV</span>

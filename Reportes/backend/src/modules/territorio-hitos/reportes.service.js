@@ -148,7 +148,7 @@ export async function consultarReporteUsuarios(query, { exportAll = false } = {}
   const idMunicipio = parseOptionalIntId(query.id_municipio, 'id_municipio');
   const idParroquia = parseOptionalIntId(query.id_parroquia, 'id_parroquia');
   const q = String(query.q || '').trim();
-  const mode = String(query.mode || 'function').toLowerCase() === 'cursor' ? 'cursor' : 'function';
+  const mode = String(query.mode || 'cursor').toLowerCase() === 'function' ? 'function' : 'cursor';
 
   const { page, limit, offset, sortBy, sortColumn, sortDir } = parsePagination(
     query,
@@ -165,18 +165,18 @@ export async function consultarReporteUsuarios(query, { exportAll = false } = {}
         `SELECT fn_cursor_usuarios_por_parroquia($1::INT, $2::INT, $3::INT, 'cur_rep_usuarios')`,
         [idEstado, idMunicipio, idParroquia]
       );
-      const fetchRes = await client.query('FETCH ALL IN "cur_rep_usuarios"');
+      const fetchRes = await client.query('FETCH ALL FROM "cur_rep_usuarios"');
       await client.query('CLOSE "cur_rep_usuarios"');
       return fetchRes.rows;
     });
 
     const normalized = rawRows.map((r) => ({
       id_estado: Number(r.id_estado),
-      nombre_estado: r.nombre_estado,
+      nombre_estado: r.nombre_estado || '',
       id_municipio: Number(r.id_municipio),
-      nombre_municipio: r.nombre_municipio,
+      nombre_municipio: r.nombre_municipio || '',
       id_parroquia: Number(r.id_parroquia),
-      nombre_parroquia: r.nombre_parroquia,
+      nombre_parroquia: r.nombre_parroquia || '',
       total_visitantes: Number(r.total_visitantes || 0),
       total_guias: Number(r.total_guias || 0),
       total_comercios: Number(r.total_comercios || 0),
@@ -325,7 +325,7 @@ export async function consultarReporteHitos(query, { exportAll = false } = {}) {
   const estadoOperativo = normalizeFilter(query.estado_operativo);
   const categoria = normalizeFilter(query.categoria);
   const q = String(query.q || '').trim();
-  const mode = String(query.mode || 'function').toLowerCase() === 'cursor' ? 'cursor' : 'function';
+  const mode = String(query.mode || 'cursor').toLowerCase() === 'function' ? 'function' : 'cursor';
 
   const { page, limit, offset, sortBy, sortColumn, sortDir } = parsePagination(
     query,
@@ -340,7 +340,7 @@ export async function consultarReporteHitos(query, { exportAll = false } = {}) {
         `SELECT fn_cursor_hitos_por_municipio($1::INT, $2::INT, $3::VARCHAR, 'cur_rep_hitos')`,
         [idEstado, idMunicipio, estadoOperativo]
       );
-      const fetchRes = await client.query('FETCH ALL IN "cur_rep_hitos"');
+      const fetchRes = await client.query('FETCH ALL FROM "cur_rep_hitos"');
       await client.query('CLOSE "cur_rep_hitos"');
       return fetchRes.rows;
     });
@@ -348,15 +348,15 @@ export async function consultarReporteHitos(query, { exportAll = false } = {}) {
     const normalized = rawRows.map((r) => ({
       id_hito: Number(r.id_hito),
       id_estado: Number(r.id_estado),
-      nombre_estado: r.nombre_estado,
+      nombre_estado: r.nombre_estado || '',
       id_municipio: Number(r.id_municipio),
-      nombre_municipio: r.nombre_municipio,
+      nombre_municipio: r.nombre_municipio || '',
       id_parroquia: Number(r.id_parroquia),
-      nombre_parroquia: r.nombre_parroquia,
-      nombre_hito: r.nombre_hito,
-      categorias: r.categorias,
-      estado_operativo: r.estado_operativo,
-      horario_visita: r.horario_visita,
+      nombre_parroquia: r.nombre_parroquia || '',
+      nombre_hito: r.nombre_hito || '',
+      categorias: r.categorias || null,
+      estado_operativo: r.estado_operativo || '',
+      horario_visita: r.horario_visita || 'Sin horario',
       total_credenciales_canjeadas: Number(r.total_credenciales_canjeadas || 0),
     }));
 
@@ -373,12 +373,12 @@ export async function consultarReporteHitos(query, { exportAll = false } = {}) {
       const qLower = q.toLowerCase();
       filtered = filtered.filter(
         (r) =>
-          r.nombre_hito.toLowerCase().includes(qLower) ||
-          r.nombre_parroquia.toLowerCase().includes(qLower) ||
-          r.nombre_municipio.toLowerCase().includes(qLower) ||
-          r.nombre_estado.toLowerCase().includes(qLower) ||
-          r.categorias.toLowerCase().includes(qLower) ||
-          r.estado_operativo.toLowerCase().includes(qLower)
+          (r.nombre_hito || '').toLowerCase().includes(qLower) ||
+          (r.nombre_parroquia || '').toLowerCase().includes(qLower) ||
+          (r.nombre_municipio || '').toLowerCase().includes(qLower) ||
+          (r.nombre_estado || '').toLowerCase().includes(qLower) ||
+          (r.categorias || '').toLowerCase().includes(qLower) ||
+          (r.estado_operativo || '').toLowerCase().includes(qLower)
       );
     }
 

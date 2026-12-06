@@ -3,7 +3,7 @@ export function formatNumber(val) {
 }
 
 export function formatCategoryLabel(catString) {
-  if (!catString || catString === 'Sin categoría') return 'Sin categoría';
+  if (!catString) return '—';
   const labels = {
     hito_turistico: 'Hito Turístico',
     hito_cultural: 'Hito Cultural',
