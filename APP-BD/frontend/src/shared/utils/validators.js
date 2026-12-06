@@ -103,6 +103,24 @@ export function normalizeVisitTimestamp(value) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 }
 
+export const PASSWORD_MIN_LENGTH = 8;
+
+export function validatePasswordForm(password, { required = true, confirmPassword } = {}) {
+  const raw = password === undefined || password === null ? '' : String(password);
+  if (!raw.trim()) {
+    return required ? `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.` : null;
+  }
+  if (raw.length < PASSWORD_MIN_LENGTH) {
+    return required
+      ? `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`
+      : `La nueva contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`;
+  }
+  if (confirmPassword !== undefined && raw !== String(confirmPassword ?? '')) {
+    return 'Las contraseñas no coinciden.';
+  }
+  return null;
+}
+
 export function validateVisitanteForm(data) {
   const docTipo = String(data.doc_tipo || '').trim().toLowerCase();
   const docNumero = String(data.doc_numero || '').trim();
@@ -110,8 +128,8 @@ export function validateVisitanteForm(data) {
     return 'Selecciona un tipo de documento válido (Cédula o Pasaporte).';
   }
   if (docTipo === 'pasaporte') {
-    if (!/^[A-Za-z0-9-]{5,20}$/.test(docNumero)) {
-      return 'El número de pasaporte debe tener entre 5 y 20 caracteres alfanuméricos o guiones.';
+    if (!/^[0-9]{5,20}$/.test(docNumero)) {
+      return 'El número de pasaporte debe contener solo dígitos numéricos (entre 5 y 20 cifras, sin letras ni guiones).';
     }
   } else if (!/^[0-9]{6,10}$/.test(docNumero)) {
     return 'Para Cédula, el número de documento debe contener solo entre 6 y 10 dígitos numéricos.';
@@ -187,7 +205,11 @@ export function validateHitoForm(data) {
   if (!Array.isArray(data.categorias) || data.categorias.length < 1 || data.categorias.length > 3) {
     return 'Selecciona entre 1 y 3 categorías para el sitio.';
   }
-  if (!data.es_libre_acceso) {
+  if (data.es_libre_acceso) {
+    if (String(data.horario_visita || '').trim() !== '') {
+      return 'Un hito de libre acceso no debe tener horario de visita asociado.';
+    }
+  } else {
     const match = String(data.horario_visita || '')
       .trim()
       .match(/^([01]?\d|2[0-3]):([0-5]\d)\s*-\s*([01]?\d|2[0-3]):([0-5]\d)$/);

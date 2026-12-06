@@ -5,8 +5,10 @@ import {
   DOC_TIPOS,
   formatRoleLabel,
   GRUPOS_SANGUINEOS,
+  PASSWORD_MIN_LENGTH,
   validateComercioForm,
   validateGuiaForm,
+  validatePasswordForm,
   validateVisitanteForm,
 } from '../../../shared/utils/validators.js';
 import { territorioApi } from '../api/territorioApi.js';
@@ -90,11 +92,10 @@ export default function RegisterPage({ onNavigate, notify }) {
     else validationError = validateComercioForm(form, { requireKeys: true });
 
     if (!validationError) {
-      if (!form.contrasena || form.contrasena.length < 6) {
-        validationError = 'La contraseña debe tener al menos 6 caracteres.';
-      } else if (form.contrasena !== form.confirm_contrasena) {
-        validationError = 'Las contraseñas no coinciden.';
-      }
+      validationError = validatePasswordForm(form.contrasena, {
+        required: true,
+        confirmPassword: form.confirm_contrasena,
+      });
     }
 
     if (validationError) {
@@ -109,10 +110,7 @@ export default function RegisterPage({ onNavigate, notify }) {
         res = await usuariosApi.registrarVisitante({
           ...form,
           doc_tipo: form.doc_tipo,
-          doc_numero:
-            form.doc_tipo === 'pasaporte'
-              ? form.doc_numero.trim().toUpperCase()
-              : form.doc_numero.trim(),
+          doc_numero: form.doc_numero.trim(),
         });
       } else if (tipo === 'Guia') {
         res = await usuariosApi.registrarGuia({
@@ -213,14 +211,17 @@ export default function RegisterPage({ onNavigate, notify }) {
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Número de documento</label>
+                    <label className="form-label">Número de documento (solo números)</label>
                     <input
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={form.doc_tipo === 'pasaporte' ? 20 : 10}
                       className="form-input"
                       required
                       value={form.doc_numero}
                       onChange={(e) => setForm({ ...form, doc_numero: e.target.value })}
-                      placeholder={form.doc_tipo === 'pasaporte' ? 'Ej. IT9940218' : 'Ej. 25100200'}
+                      placeholder={form.doc_tipo === 'pasaporte' ? 'Ej. 994021801 (5 a 20 dígitos)' : 'Ej. 25100200'}
                     />
                   </div>
                 </div>
@@ -371,15 +372,15 @@ export default function RegisterPage({ onNavigate, notify }) {
             <div className="form-section-title">Seguridad de acceso</div>
             <div className="form-row-2">
               <div className="form-group">
-                <label className="form-label">Contraseña (mín. 6 caracteres)</label>
+                <label className="form-label">Contraseña (mín. {PASSWORD_MIN_LENGTH} caracteres)</label>
                 <input
                   type="password"
                   className="form-input"
                   required
-                  minLength={6}
+                  minLength={PASSWORD_MIN_LENGTH}
                   value={form.contrasena}
                   onChange={(e) => setForm({ ...form, contrasena: e.target.value })}
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder={`Mínimo ${PASSWORD_MIN_LENGTH} caracteres`}
                 />
               </div>
               <div className="form-group">
@@ -388,7 +389,7 @@ export default function RegisterPage({ onNavigate, notify }) {
                   type="password"
                   className="form-input"
                   required
-                  minLength={6}
+                  minLength={PASSWORD_MIN_LENGTH}
                   value={form.confirm_contrasena}
                   onChange={(e) => setForm({ ...form, confirm_contrasena: e.target.value })}
                   placeholder="Repite la contraseña"

@@ -83,7 +83,11 @@ export default function HitoFormModal({ initialHito = null, onClose, onSaved, no
       setErrorMsg('Selecciona un estado, municipio y parroquia válidos.');
       return;
     }
-    const validationErr = validateHitoForm(form);
+    const payload = {
+      ...form,
+      horario_visita: form.es_libre_acceso ? '' : form.horario_visita,
+    };
+    const validationErr = validateHitoForm(payload);
     if (validationErr) {
       setErrorMsg(validationErr);
       return;
@@ -91,8 +95,8 @@ export default function HitoFormModal({ initialHito = null, onClose, onSaved, no
     setSaving(true);
     try {
       const res = isEdit
-        ? await hitosApi.actualizar(initialHito.id_hito, form)
-        : await hitosApi.crear({ ...form, id_parroquia: Number(form.id_parroquia) });
+        ? await hitosApi.actualizar(initialHito.id_hito, payload)
+        : await hitosApi.crear({ ...payload, id_parroquia: Number(payload.id_parroquia) });
       notify(isEdit ? 'Información del hito actualizada.' : '¡Nuevo hito turístico registrado!');
       onSaved(res.data);
     } catch (err) {
@@ -189,26 +193,35 @@ export default function HitoFormModal({ initialHito = null, onClose, onSaved, no
               <input
                 type="checkbox"
                 checked={form.es_libre_acceso}
-                onChange={(e) => setForm({ ...form, es_libre_acceso: e.target.checked })}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setForm((prev) => ({
+                    ...prev,
+                    es_libre_acceso: checked,
+                    horario_visita: checked ? '' : (prev.horario_visita || '09:00 - 17:00'),
+                  }));
+                }}
               />
               <span>Es de libre acceso</span>
             </label>
           </div>
         </div>
 
-        {!form.es_libre_acceso && (
-          <div className="form-group">
-            <label className="form-label">Horario de visita</label>
-            <input
-              type="text"
-              className="form-input"
-              required
-              value={form.horario_visita}
-              onChange={(e) => setForm({ ...form, horario_visita: e.target.value })}
-              placeholder="Ej. 09:00 - 17:00"
-            />
-          </div>
-        )}
+        <div className="form-group">
+          <label className="form-label">
+            Horario de visita {form.es_libre_acceso ? '(deshabilitado en libre acceso)' : ''}
+          </label>
+          <input
+            type="text"
+            className="form-input"
+            required={!form.es_libre_acceso}
+            disabled={form.es_libre_acceso}
+            value={form.es_libre_acceso ? '' : form.horario_visita}
+            onChange={(e) => setForm({ ...form, horario_visita: e.target.value })}
+            placeholder={form.es_libre_acceso ? 'Sin horario (libre acceso)' : 'Ej. 09:00 - 17:00'}
+            style={form.es_libre_acceso ? { background: '#f1f5f9', color: '#64748b', cursor: 'not-allowed' } : undefined}
+          />
+        </div>
 
         <div className="form-group">
           <label className="form-label">Categorías del sitio (elige entre 1 y 3)</label>

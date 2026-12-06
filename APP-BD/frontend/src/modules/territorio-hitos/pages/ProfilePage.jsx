@@ -10,9 +10,11 @@ import {
   formatRoleLabel,
   GRUPOS_SANGUINEOS,
   NIVELES_TERRITORIALES,
+  PASSWORD_MIN_LENGTH,
   validateComercioForm,
   validateGuiaForm,
   validateInstitucionForm,
+  validatePasswordForm,
   validateVisitanteForm,
 } from '../../../shared/utils/validators.js';
 import { territorioApi } from '../api/territorioApi.js';
@@ -134,8 +136,8 @@ export default function ProfilePage({ notify }) {
       validationErr = validateInstitucionForm(editForm, { requireKeys: false });
     }
 
-    if (!validationErr && editForm.contrasena && editForm.contrasena.length < 6) {
-      validationErr = 'La nueva contraseña debe tener al menos 6 caracteres.';
+    if (!validationErr && editForm.contrasena) {
+      validationErr = validatePasswordForm(editForm.contrasena, { required: false });
     }
 
     if (validationErr) {
@@ -152,10 +154,7 @@ export default function ProfilePage({ notify }) {
             ? {
                 ...editForm,
                 doc_tipo: editForm.doc_tipo || 'cedula',
-                doc_numero:
-                  editForm.doc_tipo === 'pasaporte'
-                    ? String(editForm.doc_numero || '').trim().toUpperCase()
-                    : String(editForm.doc_numero || '').trim(),
+                doc_numero: String(editForm.doc_numero || '').trim(),
               }
             : editForm;
       const res = await usuariosApi.actualizarPerfil(user.id_usuario, payload);
@@ -189,11 +188,10 @@ export default function ProfilePage({ notify }) {
     setEnteError('');
     let validationErr = validateInstitucionForm(enteForm, { requireKeys: true });
     if (!validationErr) {
-      if (!enteForm.contrasena || enteForm.contrasena.length < 6) {
-        validationErr = 'La contraseña debe tener al menos 6 caracteres.';
-      } else if (enteForm.contrasena !== enteForm.confirm_contrasena) {
-        validationErr = 'Las contraseñas no coinciden.';
-      }
+      validationErr = validatePasswordForm(enteForm.contrasena, {
+        required: true,
+        confirmPassword: enteForm.confirm_contrasena,
+      });
     }
     if (validationErr) {
       setEnteError(validationErr);
@@ -569,14 +567,17 @@ export default function ProfilePage({ notify }) {
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Número de documento</label>
+                    <label className="form-label">Número de documento (solo números)</label>
                     <input
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={editForm.doc_tipo === 'pasaporte' ? 20 : 10}
                       className="form-input"
                       required
                       value={editForm.doc_numero || ''}
                       onChange={(e) => setEditForm({ ...editForm, doc_numero: e.target.value })}
-                      placeholder={editForm.doc_tipo === 'pasaporte' ? 'Ej. IT9940218' : 'Ej. 18450921'}
+                      placeholder={editForm.doc_tipo === 'pasaporte' ? 'Ej. 994021801 (5 a 20 dígitos)' : 'Ej. 18450921'}
                     />
                   </div>
                 </div>
@@ -717,8 +718,15 @@ export default function ProfilePage({ notify }) {
             )}
 
             <div className="form-group">
-              <label className="form-label">Nueva contraseña (opcional, mín. 6 caracteres)</label>
-              <input type="password" className="form-input" value={editForm.contrasena || ''} onChange={(e) => setEditForm({ ...editForm, contrasena: e.target.value })} placeholder="Déjalo vacío para mantener tu clave actual" />
+              <label className="form-label">Nueva contraseña (opcional, mín. {PASSWORD_MIN_LENGTH} caracteres)</label>
+              <input
+                type="password"
+                className="form-input"
+                minLength={PASSWORD_MIN_LENGTH}
+                value={editForm.contrasena || ''}
+                onChange={(e) => setEditForm({ ...editForm, contrasena: e.target.value })}
+                placeholder={`Déjalo vacío para mantener tu clave actual (mín. ${PASSWORD_MIN_LENGTH} caracteres)`}
+              />
             </div>
 
             <div className="form-row-2">
@@ -765,12 +773,27 @@ export default function ProfilePage({ notify }) {
             </div>
             <div className="form-row-2">
               <div className="form-group">
-                <label className="form-label">Contraseña (mín. 6)</label>
-                <input type="password" className="form-input" required minLength={6} value={enteForm.contrasena} onChange={(e) => setEnteForm({ ...enteForm, contrasena: e.target.value })} />
+                <label className="form-label">Contraseña (mín. {PASSWORD_MIN_LENGTH})</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  required
+                  minLength={PASSWORD_MIN_LENGTH}
+                  value={enteForm.contrasena}
+                  onChange={(e) => setEnteForm({ ...enteForm, contrasena: e.target.value })}
+                  placeholder={`Mínimo ${PASSWORD_MIN_LENGTH} caracteres`}
+                />
               </div>
               <div className="form-group">
                 <label className="form-label">Confirmar contraseña</label>
-                <input type="password" className="form-input" required minLength={6} value={enteForm.confirm_contrasena} onChange={(e) => setEnteForm({ ...enteForm, confirm_contrasena: e.target.value })} />
+                <input
+                  type="password"
+                  className="form-input"
+                  required
+                  minLength={PASSWORD_MIN_LENGTH}
+                  value={enteForm.confirm_contrasena}
+                  onChange={(e) => setEnteForm({ ...enteForm, confirm_contrasena: e.target.value })}
+                />
               </div>
             </div>
 

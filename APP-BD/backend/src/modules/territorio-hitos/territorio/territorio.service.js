@@ -161,16 +161,18 @@ export async function listarParroquias({ id_municipio, id_estado, estado, munici
 }
 
 /**
- * Crea un Estado junto a su Municipio inicial (y opcionalmente Parroquia inicial)
- * dentro de la misma transacción para cumplir la Regla 4.2.2 (trigger diferido).
+ * Crea un Estado junto a su Municipio inicial y su Parroquia inicial obligatoria
+ * dentro de la misma transacción para cumplir trg_estado_min_municipio y trg_municipio_min_parroquia.
  */
 export async function crearEstado({ nombre_estado, nombre_municipio_inicial, nombre_parroquia_inicial }) {
   const estadoClean = String(nombre_estado || '').trim();
   const munClean = String(nombre_municipio_inicial || '').trim();
   const parClean = String(nombre_parroquia_inicial || '').trim();
 
-  if (!estadoClean || !munClean) {
-    const err = new Error('Debes indicar el nombre del estado y al menos un municipio inicial (Regla 4.2.2).');
+  if (!estadoClean || !munClean || !parClean) {
+    const err = new Error(
+      'Debes indicar el nombre del estado, un municipio inicial y una parroquia inicial (Regla 4.2.2 y mínimo 1 parroquia por municipio).'
+    );
     err.code = 'P0001';
     throw err;
   }
@@ -188,31 +190,39 @@ export async function crearEstado({ nombre_estado, nombre_municipio_inicial, nom
     );
     const idMunicipio = munRes.rows[0].id_municipio;
 
-    let parroquia = null;
-    if (parClean) {
-      const parRes = await client.query(
-        'INSERT INTO parroquia (id_municipio, nombre_parroquia) VALUES ($1, $2) RETURNING *',
-        [idMunicipio, parClean]
-      );
-      parroquia = parRes.rows[0];
-    }
-    return { estado: estRes.rows[0], municipio: munRes.rows[0], parroquia };
+    const parRes = await client.query(
+      'INSERT INTO parroquia (id_municipio, nombre_parroquia) VALUES ($1, $2) RETURNING *',
+      [idMunicipio, parClean]
+    );
+
+    return { estado: estRes.rows[0], municipio: munRes.rows[0], parroquia: parRes.rows[0] };
   });
 }
 
-export async function crearMunicipio({ id_estado, nombre_municipio }) {
+export async function crearMunicipio({ id_estado, nombre_municipio, nombre_parroquia_inicial }) {
   const idEstado = parsePositiveInt(id_estado);
   const nombreClean = String(nombre_municipio || '').trim();
-  if (!idEstado || !nombreClean) {
-    const err = new Error('Debes indicar un estado válido y el nombre del municipio.');
+  const parClean = String(nombre_parroquia_inicial || '').trim();
+  if (!idEstado || !nombreClean || !parClean) {
+    const err = new Error('Debes indicar un estado válido, el nombre del municipio y su parroquia inicial.');
     err.code = 'P0001';
     throw err;
   }
-  const { rows } = await pool.query(
-    'INSERT INTO municipio (id_estado, nombre_municipio) VALUES ($1, $2) RETURNING *',
-    [idEstado, nombreClean]
-  );
-  return rows[0];
+
+  return withTransaction(async (client) => {
+    const munRes = await client.query(
+      'INSERT INTO municipio (id_estado, nombre_municipio) VALUES ($1, $2) RETURNING *',
+      [idEstado, nombreClean]
+    );
+    const municipio = munRes.rows[0];
+
+    const parRes = await client.query(
+      'INSERT INTO parroquia (id_municipio, nombre_parroquia) VALUES ($1, $2) RETURNING *',
+      [municipio.id_municipio, parClean]
+    );
+
+    return { ...municipio, parroquia: parRes.rows[0] };
+  });
 }
 
 export async function crearParroquia({ id_municipio, nombre_parroquia }) {
@@ -278,20 +288,29 @@ export async function eliminarParroquia({ id_parroquia }) {
 
   return withTransaction(async (client) => {
     const parRes = await client.query(
-      'SELECT id_parroquia, nombre_parroquia FROM parroquia WHERE id_parroquia = $1',
+      'SELECT id_parroquia, id_municipio, nombre_parroquia FROM parroquia WHERE id_parroquia = $1',
       [idPar]
     );
     if (parRes.rowCount === 0) return false;
 
-    const parNombre = parRes.rows[0].nombre_parroquia;
-    const hitosRes = await client.query(
-      'SELECT COUNT(*)::INT AS total FROM hito_turistico WHERE id_parroquia = $1',
-      [idPar]
-    );
+    const par = parRes.rows[0];
+    const [parCountRes, hitosRes] = await Promise.all([
+      client.query('SELECT COUNT(*)::INT AS total FROM parroquia WHERE id_municipio = $1', [par.id_municipio]),
+      client.query('SELECT COUNT(*)::INT AS total FROM hito_turistico WHERE id_parroquia = $1', [idPar]),
+    ]);
+
+    if ((parCountRes.rows[0]?.total || 0) <= 1) {
+      const err = new Error(
+        `No se puede eliminar la parroquia "${par.nombre_parroquia}" porque todo municipio debe mantener al menos una parroquia asociada.`
+      );
+      err.code = 'P0001';
+      throw err;
+    }
+
     const totalHitos = hitosRes.rows[0]?.total || 0;
     if (totalHitos > 0) {
       const err = new Error(
-        `No se puede eliminar la parroquia "${parNombre}" porque tiene ${totalHitos} hito(s) turístico(s) asociado(s).`
+        `No se puede eliminar la parroquia "${par.nombre_parroquia}" porque tiene ${totalHitos} hito(s) turístico(s) asociado(s).`
       );
       err.statusCode = 409;
       err.pgCode = '23503';

@@ -147,7 +147,7 @@ export async function autenticarUsuario({ identificador, doc_tipo, doc_numero, c
 
   if (!idClean || !passClean) {
     const err = new Error(
-      'Debes ingresar tu identificador (ej. cedula: 18450921, pasaporte: IT9940218, RTN, RIF, denominación o ID) y contraseña.'
+      'Debes ingresar tu identificador (ej. cedula: 18450921, pasaporte: 994021801, RTN, RIF, denominación o ID) y contraseña.'
     );
     err.statusCode = 400;
     throw err;
@@ -156,7 +156,7 @@ export async function autenticarUsuario({ identificador, doc_tipo, doc_numero, c
   let docTipoParsed = docTipoRaw;
   let docNumeroParsed = docNumeroRaw;
   if (!docTipoParsed || !docNumeroParsed) {
-    const docMatch = idClean.match(/^(cedula|pasaporte)\s*[:\-\s]\s*([A-Za-z0-9-]+)$/i);
+    const docMatch = idClean.match(/^(cedula|pasaporte)\s*[:\-\s]\s*([0-9]+)$/i);
     if (docMatch) {
       docTipoParsed = docMatch[1].toLowerCase();
       docNumeroParsed = docMatch[2].trim();
