@@ -341,9 +341,15 @@ export async function eliminarMunicipio({ id_municipio }) {
     if (munRes.rowCount === 0) return false;
 
     const mun = munRes.rows[0];
-    const [estCountRes, parCountRes, guiaCountRes] = await Promise.all([
+    const [estCountRes, hitoCountRes, guiaCountRes] = await Promise.all([
       client.query('SELECT COUNT(*)::INT AS total FROM municipio WHERE id_estado = $1', [mun.id_estado]),
-      client.query('SELECT COUNT(*)::INT AS total FROM parroquia WHERE id_municipio = $1', [idMun]),
+      client.query(
+        `SELECT COUNT(*)::INT AS total
+         FROM hito_turistico h
+         JOIN parroquia p ON p.id_parroquia = h.id_parroquia
+         WHERE p.id_municipio = $1`,
+        [idMun]
+      ),
       client.query('SELECT COUNT(*)::INT AS total FROM guia WHERE id_municipio_zona = $1', [idMun]),
     ]);
 
@@ -355,10 +361,10 @@ export async function eliminarMunicipio({ id_municipio }) {
       throw err;
     }
 
-    const totalParr = parCountRes.rows[0]?.total || 0;
-    if (totalParr > 0) {
+    const totalHitos = hitoCountRes.rows[0]?.total || 0;
+    if (totalHitos > 0) {
       const err = new Error(
-        `No se puede eliminar el municipio "${mun.nombre_municipio}" porque contiene ${totalParr} parroquia(s). Elimina primero sus parroquias.`
+        `No se puede eliminar el municipio "${mun.nombre_municipio}" porque sus parroquias tienen ${totalHitos} hito(s) turístico(s) asociado(s).`
       );
       err.statusCode = 409;
       err.pgCode = '23503';
@@ -374,6 +380,8 @@ export async function eliminarMunicipio({ id_municipio }) {
       err.pgCode = '23503';
       throw err;
     }
+
+    await client.query('DELETE FROM parroquia WHERE id_municipio = $1', [idMun]);
 
     const { rowCount } = await client.query(
       'DELETE FROM municipio WHERE id_municipio = $1',

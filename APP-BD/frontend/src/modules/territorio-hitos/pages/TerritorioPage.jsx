@@ -252,16 +252,16 @@ export default function TerritorioPage({ notify }) {
                     <NavIcon name="trash" size={13} />
                   </button>
                 </>
-              ) : (
-                <button
-                  type="button"
-                  className="btn-danger-sm"
-                  onClick={() => setConfirmDelete({ type: 'municipio', row: r })}
-                  title="Eliminar municipio"
-                >
-                  <NavIcon name="trash" size={13} />
-                </button>
-              )}
+              ) : null}
+              <button
+                type="button"
+                className="btn-danger-sm"
+                onClick={() => setConfirmDelete({ type: 'municipio', row: r })}
+                title="Eliminar municipio"
+              >
+                <NavIcon name="trash" size={13} />
+                <span>Mun.</span>
+              </button>
             </div>
           ),
         },
@@ -514,7 +514,7 @@ export default function TerritorioPage({ notify }) {
               ? Number(confirmDelete.row.total_hitos_parroquia || 0) > 0
                 ? `La parroquia "${confirmDelete.row.nombre_parroquia}" tiene ${confirmDelete.row.total_hitos_parroquia} hito(s) turístico(s) asociado(s), por lo que la base de datos impedirá eliminarla hasta desvincularlos.`
                 : `¿Seguro que deseas eliminar la parroquia "${confirmDelete.row.nombre_parroquia}"? Solo es posible si no tiene hitos asociados y no es la única parroquia del municipio.`
-              : `¿Seguro que deseas eliminar el municipio "${confirmDelete.row.nombre_municipio}"? Solo es posible si no tiene parroquias ni guías asignados y no es el último municipio del estado.`
+              : `¿Seguro que deseas eliminar el municipio "${confirmDelete.row.nombre_municipio}" junto con sus parroquias? Solo es posible si no tiene hitos turísticos ni guías asignados y no es el último municipio del estado.`
           }
           confirmLabel="Sí, eliminar"
           loading={deleting}

@@ -74,6 +74,30 @@ export default function EmitirCredencialModal({ preselectedHito = null, onClose,
       return;
     }
 
+    const hitoSeleccionado = hitosDisponibles.find((h) => String(h.id_hito) === String(form.id_hito));
+    if (!hitoSeleccionado || hitoSeleccionado.estado_operativo !== 'Disponible') {
+      setErrorMsg('El destino seleccionado no está disponible para emitir credenciales.');
+      return;
+    }
+
+    if (!hitoSeleccionado.es_libre_acceso && hitoSeleccionado.horario_visita) {
+      const range = String(hitoSeleccionado.horario_visita).match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+      const timePart = String(form.fecha_hora_visita || '').slice(11, 16);
+      if (range && timePart) {
+        const toMins = (hhmm) => {
+          const [hh, mm] = hhmm.split(':').map(Number);
+          return hh * 60 + mm;
+        };
+        const visitMins = toMins(timePart);
+        if (visitMins < toMins(range[1]) || visitMins > toMins(range[2])) {
+          setErrorMsg(
+            `La hora de visita (${timePart}) está fuera del horario autorizado de "${hitoSeleccionado.nombre_hito}" (${range[1]} - ${range[2]}).`
+          );
+          return;
+        }
+      }
+    }
+
     setSaving(true);
     try {
       const res = await credencialesApi.emitir({
@@ -104,6 +128,15 @@ export default function EmitirCredencialModal({ preselectedHito = null, onClose,
             <NavIcon name="alert" size={18} />
             <span>
               "{preselectedHito.nombre_hito}" está en estado "{preselectedHito.estado_operativo}". Elige otro destino disponible para emitir el pase.
+            </span>
+          </div>
+        )}
+
+        {hitosDisponibles.length === 0 && (
+          <div className="alert-error" style={{ marginBottom: '12px' }}>
+            <NavIcon name="alert" size={18} />
+            <span>
+              No hay hitos turísticos con estado "Disponible" en este momento para emitir credenciales.
             </span>
           </div>
         )}

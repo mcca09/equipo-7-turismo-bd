@@ -15,13 +15,14 @@ const FK_TABLE_LABELS = {
 };
 
 function formatForeignKeyError(detail) {
-  const match = String(detail || '').match(/table "([^"]+)"/i);
+  const text = String(detail || '');
+  if (/is not present in table/i.test(text)) {
+    return 'No se puede completar porque el registro padre seleccionado no existe en la base de datos.';
+  }
+  const match = text.match(/table "([^"]+)"/i);
   const tableKey = match?.[1]?.toLowerCase();
   if (tableKey && FK_TABLE_LABELS[tableKey]) {
     return `No se puede completar la operación porque existen ${FK_TABLE_LABELS[tableKey]}.`;
-  }
-  if (/is not present in table/i.test(String(detail || ''))) {
-    return 'No se puede completar porque el registro padre seleccionado no existe en la base de datos.';
   }
   return 'No se puede completar por integridad referencial (existen registros vinculados o falta el registro padre).';
 }

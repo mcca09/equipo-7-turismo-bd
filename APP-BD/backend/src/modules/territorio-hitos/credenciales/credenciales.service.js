@@ -150,6 +150,18 @@ export async function listarCatalogosCredencial(user = null) {
 export async function emitirCredencial(body) {
   const valid = validateCredencialPayload(body);
 
+  const hitoRes = await pool.query(
+    'SELECT nombre_hito, estado_operativo FROM hito_turistico WHERE id_hito = $1',
+    [valid.id_hito]
+  );
+  if (hitoRes.rowCount > 0 && hitoRes.rows[0].estado_operativo !== 'Disponible') {
+    const err = new Error(
+      `No se puede emitir la credencial: el hito "${hitoRes.rows[0].nombre_hito}" está en estado "${hitoRes.rows[0].estado_operativo}".`
+    );
+    err.code = 'P0001';
+    throw err;
+  }
+
   const { rows } = await pool.query(
     `INSERT INTO credencial_digital (
        id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado
