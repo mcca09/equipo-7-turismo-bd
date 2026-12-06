@@ -603,21 +603,24 @@ BEGIN
         IF NEW.id_comercio IS NULL AND NEW.id_guia IS NULL THEN
             RAISE EXCEPTION 'Una credencial canjeada debe tener exactamente un validador (id_comercio o id_guia) (Regla 4.2.28).';
         END IF;
+    END IF;
 
+    IF TG_OP = 'INSERT' OR NEW.estado IN ('emitido', 'canjeado') THEN
         SELECT estado_operativo, es_libre_acceso, horario_visita, nombre_hito
         INTO v_estado_op, v_libre_acceso, v_horario_visita, v_nombre_hito
         FROM hito_turistico
         WHERE id_hito = NEW.id_hito;
 
         IF v_estado_op <> 'Disponible' THEN
-            RAISE EXCEPTION 'No se puede canjear la credencial: el hito "%" está en estado "%".',
+            RAISE EXCEPTION 'No se puede % la credencial: el hito "%" está en estado "%".',
+                CASE WHEN NEW.estado = 'canjeado' THEN 'canjear' ELSE 'emitir' END,
                 v_nombre_hito, v_estado_op;
         END IF;
 
         IF NOT v_libre_acceso THEN
             v_horas := regexp_match(v_horario_visita, '(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})');
             IF v_horas IS NULL THEN
-                RAISE EXCEPTION 'El hito "%" no posee un rango horario válido (HH:MM - HH:MM) para validar el canje (Regla 4.2.27).',
+                RAISE EXCEPTION 'El hito "%" no posee un rango horario válido (HH:MM - HH:MM) para validar la visita (Regla 4.2.27).',
                     v_nombre_hito;
             END IF;
 
