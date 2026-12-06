@@ -110,8 +110,8 @@ export function validateVisitanteForm(data) {
     return 'Selecciona un tipo de documento válido (Cédula o Pasaporte).';
   }
   if (docTipo === 'pasaporte') {
-    if (!/^[A-Za-z0-9-]{5,20}$/.test(docNumero)) {
-      return 'El número de pasaporte debe tener entre 5 y 20 caracteres alfanuméricos o guiones.';
+    if (!/^[0-9]{5,20}$/.test(docNumero)) {
+      return 'El número de pasaporte debe contener solo dígitos numéricos (entre 5 y 20 cifras, sin letras ni guiones).';
     }
   } else if (!/^[0-9]{6,10}$/.test(docNumero)) {
     return 'Para Cédula, el número de documento debe contener solo entre 6 y 10 dígitos numéricos.';
@@ -187,7 +187,11 @@ export function validateHitoForm(data) {
   if (!Array.isArray(data.categorias) || data.categorias.length < 1 || data.categorias.length > 3) {
     return 'Selecciona entre 1 y 3 categorías para el sitio.';
   }
-  if (!data.es_libre_acceso) {
+  if (data.es_libre_acceso) {
+    if (String(data.horario_visita || '').trim() !== '') {
+      return 'Un hito de libre acceso no debe tener horario de visita asociado.';
+    }
+  } else {
     const match = String(data.horario_visita || '')
       .trim()
       .match(/^([01]?\d|2[0-3]):([0-5]\d)\s*-\s*([01]?\d|2[0-3]):([0-5]\d)$/);

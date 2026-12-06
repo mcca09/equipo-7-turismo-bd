@@ -109,10 +109,7 @@ export default function RegisterPage({ onNavigate, notify }) {
         res = await usuariosApi.registrarVisitante({
           ...form,
           doc_tipo: form.doc_tipo,
-          doc_numero:
-            form.doc_tipo === 'pasaporte'
-              ? form.doc_numero.trim().toUpperCase()
-              : form.doc_numero.trim(),
+          doc_numero: form.doc_numero.trim(),
         });
       } else if (tipo === 'Guia') {
         res = await usuariosApi.registrarGuia({
@@ -213,14 +210,17 @@ export default function RegisterPage({ onNavigate, notify }) {
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Número de documento</label>
+                    <label className="form-label">Número de documento (solo números)</label>
                     <input
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={form.doc_tipo === 'pasaporte' ? 20 : 10}
                       className="form-input"
                       required
                       value={form.doc_numero}
                       onChange={(e) => setForm({ ...form, doc_numero: e.target.value })}
-                      placeholder={form.doc_tipo === 'pasaporte' ? 'Ej. IT9940218' : 'Ej. 25100200'}
+                      placeholder={form.doc_tipo === 'pasaporte' ? 'Ej. 994021801 (5 a 20 dígitos)' : 'Ej. 25100200'}
                     />
                   </div>
                 </div>

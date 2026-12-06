@@ -152,10 +152,7 @@ export default function ProfilePage({ notify }) {
             ? {
                 ...editForm,
                 doc_tipo: editForm.doc_tipo || 'cedula',
-                doc_numero:
-                  editForm.doc_tipo === 'pasaporte'
-                    ? String(editForm.doc_numero || '').trim().toUpperCase()
-                    : String(editForm.doc_numero || '').trim(),
+                doc_numero: String(editForm.doc_numero || '').trim(),
               }
             : editForm;
       const res = await usuariosApi.actualizarPerfil(user.id_usuario, payload);
@@ -569,14 +566,17 @@ export default function ProfilePage({ notify }) {
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Número de documento</label>
+                    <label className="form-label">Número de documento (solo números)</label>
                     <input
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={editForm.doc_tipo === 'pasaporte' ? 20 : 10}
                       className="form-input"
                       required
                       value={editForm.doc_numero || ''}
                       onChange={(e) => setEditForm({ ...editForm, doc_numero: e.target.value })}
-                      placeholder={editForm.doc_tipo === 'pasaporte' ? 'Ej. IT9940218' : 'Ej. 18450921'}
+                      placeholder={editForm.doc_tipo === 'pasaporte' ? 'Ej. 994021801 (5 a 20 dígitos)' : 'Ej. 18450921'}
                     />
                   </div>
                 </div>

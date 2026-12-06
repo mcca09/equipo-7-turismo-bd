@@ -81,9 +81,8 @@ export function validateVisitantePayload(data) {
     throw badRequestError('El tipo de documento debe ser "cedula" o "pasaporte".');
   }
   if (docTipo === 'pasaporte') {
-    docNumero = docNumero.toUpperCase();
-    if (!/^[A-Za-z0-9-]{5,20}$/.test(docNumero)) {
-      throw badRequestError('El número de pasaporte debe tener entre 5 y 20 caracteres alfanuméricos o guiones.');
+    if (!/^[0-9]{5,20}$/.test(docNumero)) {
+      throw badRequestError('Para pasaporte, el número debe contener solo dígitos numéricos (entre 5 y 20 cifras, sin letras ni guiones).');
     }
   } else if (!/^[0-9]{6,10}$/.test(docNumero)) {
     throw badRequestError('Para cédula, el número de documento debe contener solo entre 6 y 10 dígitos numéricos.');
@@ -222,7 +221,11 @@ export function validateHitoPayload(data, { requireCategorias = true } = {}) {
 
   const esLibre = Boolean(data.es_libre_acceso);
   let horarioVisita = null;
-  if (!esLibre) {
+  if (esLibre) {
+    if (data.horario_visita !== undefined && data.horario_visita !== null && String(data.horario_visita).trim() !== '') {
+      throw badRequestError('Un hito de libre acceso no debe tener horario de visita asociado.');
+    }
+  } else {
     const rawHorario = requireNonEmptyText(data.horario_visita, 'Horario de visita');
     const match = rawHorario.match(HORARIO_REGEX);
     if (!match) {

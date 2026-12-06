@@ -5,7 +5,7 @@ import { usuariosApi } from '../api/usuariosApi.js';
 
 const DEMO_ACCOUNTS = [
   { label: 'Visitante', id: 'cedula: 18450921', icon: 'user' },
-  { label: 'Visitante extranjero', id: 'pasaporte: IT9940218', icon: 'compass' },
+  { label: 'Visitante extranjero', id: 'pasaporte: 994021801', icon: 'compass' },
   { label: 'Guía', id: 'RTN-4892', icon: 'map' },
   { label: 'Comercio', id: 'J-30112233-4', icon: 'store' },
   { label: 'Institución', id: 'G-20001122-3', icon: 'building' },
@@ -127,11 +127,12 @@ export default function LoginPage({ onNavigate, notify }) {
                   </select>
                   <input
                     type="text"
+                    inputMode="numeric"
                     className="form-input"
                     required
                     value={docNumero}
                     onChange={(e) => setDocNumero(e.target.value)}
-                    placeholder={docTipo === 'pasaporte' ? 'Ej. IT9940218' : 'Ej. 18450921'}
+                    placeholder={docTipo === 'pasaporte' ? 'Ej. 994021801 (solo números)' : 'Ej. 18450921'}
                   />
                 </div>
               ) : (

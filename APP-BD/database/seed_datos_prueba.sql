@@ -130,18 +130,18 @@ BEGIN
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'IT9940218') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = '994021801') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'pasaporte', 'IT9940218',
+            'Clave2026*', 'pasaporte', '994021801',
             'Elena', 'Moretti Rossi',
             'Italia', 'Italiano', '+39 347 555 0190',
             'A-', 'Guía bilingüe en inglés o italiano', v_id
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'BR994021') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = '99402102') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'pasaporte', 'BR994021',
+            'Clave2026*', 'pasaporte', '99402102',
             'Lucas', 'Fernandes Costa',
             'Brasil', 'Portugués', '+55 11 98412 3300',
             'O+', 'Material informativo en portugués o español', v_id
@@ -521,7 +521,7 @@ BEGIN
         -- 3. Canjeada por Guía RTN-4892 / LIC-204910
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'IT9940218'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = '994021801'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Parque Nacional Waraira Repano (Sabas Nieves)'),
             '2026-12-12 09:30:00', 90.00, 2, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;
@@ -564,7 +564,7 @@ BEGIN
         -- 8. Emitida futura (Cayo Sombrero)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'BR994021'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = '99402102'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Cayo Sombrero (Parque Nacional Morrocoy)'),
             '2026-12-27 10:30:00', 180.00, 3, 'emitido'
         );
@@ -590,7 +590,7 @@ BEGIN
         -- 11. Canjeada por Guía RTN-6204 / LIC-44901 (Casa de las Ventanas de Hierro)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'BR994021'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = '99402102'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Casa de las Ventanas de Hierro'),
             '2026-12-14 14:30:00', 75.00, 2, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;
@@ -608,7 +608,7 @@ BEGIN
         -- 13. Emitida expirada #3 (lista para sp_vencer_credenciales_con_cursor)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'IT9940218'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = '994021801'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Casa del Cable Submarino'),
             '2026-11-15 15:00:00', 60.00, 2, 'emitido'
         );
