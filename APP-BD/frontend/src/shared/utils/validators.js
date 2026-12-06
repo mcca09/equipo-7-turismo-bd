@@ -15,10 +15,9 @@ export const NIVELES_TERRITORIALES = ['nacional', 'estatal', 'municipal'];
 
 export const GRUPOS_SANGUINEOS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
-export const DOC_LETRAS = [
-  { value: 'V', label: 'V — Venezolano' },
-  { value: 'E', label: 'E — Extranjero' },
-  { value: 'P', label: 'P — Pasaporte' },
+export const DOC_TIPOS = [
+  { value: 'cedula', label: 'Cédula' },
+  { value: 'pasaporte', label: 'Pasaporte' },
 ];
 
 const ROLE_LABELS = {
@@ -40,6 +39,13 @@ export function formatRoleLabel(role) {
 
 export function formatNivelLabel(nivel) {
   return NIVEL_LABELS[nivel] || (nivel ? `${nivel.charAt(0).toUpperCase()}${nivel.slice(1)}` : '');
+}
+
+export function formatDocTipoLabel(docTipo) {
+  const clean = String(docTipo || '').trim().toLowerCase();
+  if (clean === 'cedula') return 'Cédula';
+  if (clean === 'pasaporte') return 'Pasaporte';
+  return docTipo || '';
 }
 
 export function formatCategoryLabel(catString) {
@@ -98,15 +104,17 @@ export function normalizeVisitTimestamp(value) {
 }
 
 export function validateVisitanteForm(data) {
-  const docLetra = String(data.doc_letra || '').trim().toUpperCase();
+  const docTipo = String(data.doc_tipo || '').trim().toLowerCase();
   const docNumero = String(data.doc_numero || '').trim();
-  if (!['V', 'E', 'P'].includes(docLetra)) return 'Selecciona un tipo de documento válido (V, E o P).';
-  if (docLetra === 'P') {
+  if (!['cedula', 'pasaporte'].includes(docTipo)) {
+    return 'Selecciona un tipo de documento válido (Cédula o Pasaporte).';
+  }
+  if (docTipo === 'pasaporte') {
     if (!/^[A-Za-z0-9-]{5,20}$/.test(docNumero)) {
       return 'El número de pasaporte debe tener entre 5 y 20 caracteres alfanuméricos o guiones.';
     }
-  } else if (!/^\d{6,10}$/.test(docNumero)) {
-    return `Para ${docLetra}, el número de documento debe contener solo entre 6 y 10 dígitos.`;
+  } else if (!/^[0-9]{6,10}$/.test(docNumero)) {
+    return 'Para Cédula, el número de documento debe contener solo entre 6 y 10 dígitos numéricos.';
   }
   if (!String(data.nombres || '').trim()) return 'El campo "Nombres" es obligatorio.';
   if (!String(data.apellidos || '').trim()) return 'El campo "Apellidos" es obligatorio.';

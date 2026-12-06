@@ -505,8 +505,10 @@ export default function TerritorioPage({ notify }) {
           title={confirmDelete.type === 'parroquia' ? 'Eliminar parroquia' : 'Eliminar municipio'}
           message={
             confirmDelete.type === 'parroquia'
-              ? `¿Seguro que deseas eliminar la parroquia "${confirmDelete.row.nombre_parroquia}"? Solo es posible si no tiene hitos asociados.`
-              : `¿Seguro que deseas eliminar el municipio "${confirmDelete.row.nombre_municipio}"?`
+              ? Number(confirmDelete.row.total_hitos_parroquia || 0) > 0
+                ? `La parroquia "${confirmDelete.row.nombre_parroquia}" tiene ${confirmDelete.row.total_hitos_parroquia} hito(s) turístico(s) asociado(s), por lo que la base de datos impedirá eliminarla hasta desvincularlos.`
+                : `¿Seguro que deseas eliminar la parroquia "${confirmDelete.row.nombre_parroquia}"? Solo es posible si no tiene hitos asociados.`
+              : `¿Seguro que deseas eliminar el municipio "${confirmDelete.row.nombre_municipio}"? Solo es posible si no tiene parroquias ni guías asignados y no es el último municipio del estado.`
           }
           confirmLabel="Sí, eliminar"
           loading={deleting}

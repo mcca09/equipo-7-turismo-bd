@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import NavIcon from '../../../shared/components/NavIcon.jsx';
 import { useAuth } from '../../../shared/context/AuthContext.jsx';
 import {
-  DOC_LETRAS,
+  DOC_TIPOS,
   formatRoleLabel,
   GRUPOS_SANGUINEOS,
   validateComercioForm,
@@ -31,7 +31,7 @@ export default function RegisterPage({ onNavigate, notify }) {
     contrasena: '',
     confirm_contrasena: '',
     // Visitante
-    doc_letra: 'V',
+    doc_tipo: 'cedula',
     doc_numero: '',
     nombres: '',
     apellidos: '',
@@ -108,8 +108,11 @@ export default function RegisterPage({ onNavigate, notify }) {
       if (tipo === 'Visitante') {
         res = await usuariosApi.registrarVisitante({
           ...form,
-          doc_letra: form.doc_letra,
-          doc_numero: form.doc_numero.trim(),
+          doc_tipo: form.doc_tipo,
+          doc_numero:
+            form.doc_tipo === 'pasaporte'
+              ? form.doc_numero.trim().toUpperCase()
+              : form.doc_numero.trim(),
         });
       } else if (tipo === 'Guia') {
         res = await usuariosApi.registrarGuia({
@@ -201,10 +204,10 @@ export default function RegisterPage({ onNavigate, notify }) {
                     <label className="form-label">Tipo de documento</label>
                     <select
                       className="form-select"
-                      value={form.doc_letra}
-                      onChange={(e) => setForm({ ...form, doc_letra: e.target.value })}
+                      value={form.doc_tipo}
+                      onChange={(e) => setForm({ ...form, doc_tipo: e.target.value })}
                     >
-                      {DOC_LETRAS.map((d) => (
+                      {DOC_TIPOS.map((d) => (
                         <option key={d.value} value={d.value}>{d.label}</option>
                       ))}
                     </select>
@@ -217,7 +220,7 @@ export default function RegisterPage({ onNavigate, notify }) {
                       required
                       value={form.doc_numero}
                       onChange={(e) => setForm({ ...form, doc_numero: e.target.value })}
-                      placeholder={form.doc_letra === 'P' ? 'Ej. IT9940218' : 'Ej. 25100200'}
+                      placeholder={form.doc_tipo === 'pasaporte' ? 'Ej. IT9940218' : 'Ej. 25100200'}
                     />
                   </div>
                 </div>

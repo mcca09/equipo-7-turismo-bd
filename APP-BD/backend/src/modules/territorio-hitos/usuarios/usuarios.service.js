@@ -21,7 +21,7 @@ const SUBCLASS_TABLES = {
     table: 'visitante',
     cols: [
       'id_usuario',
-      'doc_letra',
+      'doc_tipo',
       'doc_numero',
       'nombres',
       'apellidos',
@@ -131,28 +131,34 @@ async function obtenerDetallePorId(idUsuario) {
   };
 }
 
-export async function autenticarUsuario({ identificador, doc_letra, doc_numero, contrasena }) {
-  const docLetraRaw = String(doc_letra || '').trim().toUpperCase();
+export async function autenticarUsuario({ identificador, doc_tipo, doc_numero, contrasena }) {
+  const docTipoRaw = String(doc_tipo || '').trim().toLowerCase();
   const docNumeroRaw = String(doc_numero || '').trim();
-  const combinedDoc = docLetraRaw && docNumeroRaw ? `${docLetraRaw}-${docNumeroRaw}` : '';
+  if (docTipoRaw && !['cedula', 'pasaporte'].includes(docTipoRaw)) {
+    const err = new Error('El tipo de documento debe ser "cedula" o "pasaporte".');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const combinedDoc = docTipoRaw && docNumeroRaw ? `${docTipoRaw}: ${docNumeroRaw}` : '';
   const idClean = String(identificador || combinedDoc || '').trim();
   const slashClean = idClean.replace(/\s*\/\s*/g, '/');
   const passClean = String(contrasena || '');
 
   if (!idClean || !passClean) {
     const err = new Error(
-      'Debes ingresar tu identificador (ej. V-18450921, P-IT9940218, RTN, RIF, denominación o ID) y contraseña.'
+      'Debes ingresar tu identificador (ej. cedula: 18450921, pasaporte: IT9940218, RTN, RIF, denominación o ID) y contraseña.'
     );
     err.statusCode = 400;
     throw err;
   }
 
-  let docLetraParsed = docLetraRaw;
+  let docTipoParsed = docTipoRaw;
   let docNumeroParsed = docNumeroRaw;
-  if (!docLetraParsed || !docNumeroParsed) {
-    const docMatch = idClean.match(/^([VEP])\s*-?\s*([A-Za-z0-9-]+)$/i);
+  if (!docTipoParsed || !docNumeroParsed) {
+    const docMatch = idClean.match(/^(cedula|pasaporte)\s*[:\-\s]\s*([A-Za-z0-9-]+)$/i);
     if (docMatch) {
-      docLetraParsed = docMatch[1].toUpperCase();
+      docTipoParsed = docMatch[1].toLowerCase();
       docNumeroParsed = docMatch[2].trim();
     }
   }
@@ -169,18 +175,19 @@ export async function autenticarUsuario({ identificador, doc_letra, doc_numero, 
      WHERE u.id_usuario = $1
         OR (
           $4 <> '' AND $5 <> ''
-          AND UPPER(COALESCE(v.doc_letra, '')) = $4
+          AND LOWER(COALESCE(v.doc_tipo, '')) = $4
           AND LOWER(COALESCE(v.doc_numero, '')) = LOWER($5)
         )
-        OR LOWER(COALESCE(v.doc_letra, '') || '-' || COALESCE(v.doc_numero, '')) = LOWER($2)
-        OR LOWER(COALESCE(v.doc_letra, '') || COALESCE(v.doc_numero, '')) = LOWER($2)
+        OR LOWER(COALESCE(v.doc_tipo, '') || ': ' || COALESCE(v.doc_numero, '')) = LOWER($2)
+        OR LOWER(COALESCE(v.doc_tipo, '') || '-' || COALESCE(v.doc_numero, '')) = LOWER($2)
+        OR ($4 = '' AND LOWER(COALESCE(v.doc_numero, '')) = LOWER($2))
         OR LOWER(COALESCE(g.nro_rtn, '')) = LOWER($2)
         OR LOWER(COALESCE(g.cod_licencia, '')) = LOWER($2)
         OR LOWER(COALESCE(g.nro_rtn, '') || '/' || COALESCE(g.cod_licencia, '')) = LOWER($3)
         OR LOWER(COALESCE(c.rif, '')) = LOWER($2)
         OR LOWER(COALESCE(i.rif, '')) = LOWER($2)
         OR LOWER(COALESCE(i.denominacion_oficial, '')) = LOWER($2)`,
-    [numericId, idClean, slashClean, docLetraParsed, docNumeroParsed]
+    [numericId, idClean, slashClean, docTipoParsed, docNumeroParsed]
   );
 
   if (rows.length === 0) {
@@ -198,7 +205,7 @@ export async function autenticarUsuario({ identificador, doc_letra, doc_numero, 
 
   if (matchingRows.length > 1) {
     const err = new Error(
-      'Identificador ambiguo: existen múltiples guías con ese código. Inicia sesión indicando "nro_rtn/cod_licencia" o tu ID.'
+      'Identificador ambiguo: especifica el tipo de documento (ej. "cedula: 18450921"), "nro_rtn/cod_licencia" o tu ID.'
     );
     err.statusCode = 409;
     throw err;
@@ -295,7 +302,7 @@ export async function registrarVisitante(body) {
     `CALL sp_registrar_visitante($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL)`,
     [
       contrasena,
-      v.doc_letra,
+      v.doc_tipo,
       v.doc_numero,
       v.nombres,
       v.apellidos,
@@ -386,7 +393,7 @@ export async function actualizarPerfil(idUsuario, body) {
 
   if (current.tipo_usuario === 'Visitante') {
     visData = validateVisitantePayload({
-      doc_letra: body.doc_letra !== undefined ? body.doc_letra : current.detalle.doc_letra,
+      doc_tipo: body.doc_tipo !== undefined ? body.doc_tipo : current.detalle.doc_tipo,
       doc_numero: body.doc_numero !== undefined ? body.doc_numero : current.detalle.doc_numero,
       nombres: body.nombres !== undefined ? body.nombres : current.detalle.nombres,
       apellidos: body.apellidos !== undefined ? body.apellidos : current.detalle.apellidos,
@@ -460,7 +467,7 @@ export async function actualizarPerfil(idUsuario, body) {
     if (visData) {
       await client.query(
         `UPDATE visitante
-         SET doc_letra = $1,
+         SET doc_tipo = $1,
              doc_numero = $2,
              nombres = $3,
              apellidos = $4,
@@ -471,7 +478,7 @@ export async function actualizarPerfil(idUsuario, body) {
              especificaciones_accesibilidad = $9
          WHERE id_usuario = $10`,
         [
-          visData.doc_letra,
+          visData.doc_tipo,
           visData.doc_numero,
           visData.nombres,
           visData.apellidos,

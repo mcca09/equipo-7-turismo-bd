@@ -78,11 +78,14 @@ async function resolveAuthenticatedUser(tokenPayload) {
   const { rows } = await pool.query(
     `SELECT u.id_usuario,
             u.tipo_usuario,
+            v.doc_tipo AS visitante_doc_tipo,
+            v.doc_numero AS visitante_doc_numero,
             c.rif AS comercio_rif,
             g.nro_rtn AS guia_nro_rtn,
             g.cod_licencia AS guia_cod_licencia,
             i.rif AS institucion_rif
      FROM usuario u
+     LEFT JOIN visitante v ON v.id_usuario = u.id_usuario
      LEFT JOIN comercio c ON c.id_usuario = u.id_usuario
      LEFT JOIN guia g ON g.id_usuario = u.id_usuario
      LEFT JOIN institucion i ON i.id_usuario = u.id_usuario

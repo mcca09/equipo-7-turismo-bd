@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-const STORAGE_KEY = 'rutas_venezuela_session_v3';
-const LEGACY_KEYS = ['rutas_venezuela_session_v1', 'rutas_venezuela_session_v2'];
+const STORAGE_KEY = 'rutas_venezuela_session_v4';
+const LEGACY_KEYS = ['rutas_venezuela_session_v1', 'rutas_venezuela_session_v2', 'rutas_venezuela_session_v3'];
 const AuthContext = createContext(null);
 
 function clearLegacyKeys() {
