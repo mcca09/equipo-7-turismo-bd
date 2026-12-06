@@ -1,4 +1,4 @@
-const SESSION_KEY = 'rutas_venezuela_session_v3';
+const SESSION_KEY = 'rutas_venezuela_session_v4';
 
 export function getStoredToken() {
   try {

@@ -75,73 +75,73 @@ BEGIN
     -- ========================================================================
     -- 2. USUARIOS Y ESPECIALIZACIÓN TOTAL/DISJUNTA (20 USUARIOS: 8V, 5G, 4C, 3I)
     -- ========================================================================
-    -- 2.1 Visitantes (5 con 'V', 1 extranjero residente con 'E' y 2 turistas con 'P')
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_letra = 'V' AND doc_numero = '18450921') THEN
+    -- 2.1 Visitantes (6 con 'cedula' y 2 con 'pasaporte')
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '18450921') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'V', '18450921',
+            'Clave2026*', 'cedula', '18450921',
             'Mariana Alejandra', 'Rodríguez Pérez',
             'Venezuela', 'Español', '+58 414 210 4455',
             'O+', 'Ninguna', v_id
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_letra = 'V' AND doc_numero = '22310489') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '22310489') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'V', '22310489',
+            'Clave2026*', 'cedula', '22310489',
             'Carlos Eduardo', 'Méndez Silva',
             'Venezuela', 'Español', '+58 412 555 8899',
             'A+', 'Requiere rampas de acceso para silla de ruedas', v_id
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_letra = 'V' AND doc_numero = '26901234') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '26901234') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'V', '26901234',
+            'Clave2026*', 'cedula', '26901234',
             'Valeria Sofía', 'Gómez Briceño',
             'Venezuela', 'Español', '+58 424 333 1122',
             'B+', 'Audio-guía descriptiva', v_id
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_letra = 'V' AND doc_numero = '15778899') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '15778899') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'V', '15778899',
+            'Clave2026*', 'cedula', '15778899',
             'Luis Alberto', 'Salazar Toro',
             'Venezuela', 'Español', '+58 416 777 0099',
             'O-', NULL, v_id
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_letra = 'V' AND doc_numero = '19884512') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '19884512') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'V', '19884512',
+            'Clave2026*', 'cedula', '19884512',
             'Gabriela Valentina', 'Pacheco Díaz',
             'Venezuela', 'Español', '+58 414 998 2211',
             'AB+', 'Ninguna', v_id
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_letra = 'E' AND doc_numero = '82345120') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '82345120') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'E', '82345120',
+            'Clave2026*', 'cedula', '82345120',
             'Alejandro José', 'Navarro Márquez',
             'Colombia', 'Español', '+58 424 812 7734',
             'A-', 'Intérprete de lengua de señas en visitas guiadas', v_id
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_letra = 'P' AND doc_numero = 'IT9940218') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'IT9940218') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'P', 'IT9940218',
+            'Clave2026*', 'pasaporte', 'IT9940218',
             'Elena', 'Moretti Rossi',
             'Italia', 'Italiano', '+39 347 555 0190',
             'A-', 'Guía bilingüe en inglés o italiano', v_id
         );
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_letra = 'P' AND doc_numero = 'BR994021') THEN
+    IF NOT EXISTS (SELECT 1 FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'BR994021') THEN
         CALL sp_registrar_visitante(
-            'Clave2026*', 'P', 'BR994021',
+            'Clave2026*', 'pasaporte', 'BR994021',
             'Lucas', 'Fernandes Costa',
             'Brasil', 'Portugués', '+55 11 98412 3300',
             'O+', 'Material informativo en portugués o español', v_id
@@ -503,7 +503,7 @@ BEGIN
         -- 1. Emitida futura (Hacienda San José)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '18450921'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '18450921'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Hacienda San José'),
             '2026-12-15 10:00:00', 120.00, 2, 'emitido'
         );
@@ -511,7 +511,7 @@ BEGIN
         -- 2. Canjeada por Comercio J-30112233-4 dentro de horario (09:00-17:00)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '22310489'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '22310489'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Hacienda San José'),
             '2026-12-10 11:30:00', 60.00, 1, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;
@@ -521,7 +521,7 @@ BEGIN
         -- 3. Canjeada por Guía RTN-4892 / LIC-204910
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'P' AND doc_numero = 'IT9940218'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'IT9940218'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Parque Nacional Waraira Repano (Sabas Nieves)'),
             '2026-12-12 09:30:00', 90.00, 2, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;
@@ -531,7 +531,7 @@ BEGIN
         -- 4. Emitida futura (Teatro Municipal)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '26901234'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '26901234'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Teatro Municipal de Caracas'),
             '2026-12-20 14:00:00', 100.00, 2, 'emitido'
         );
@@ -539,7 +539,7 @@ BEGIN
         -- 5. Emitida expirada #1 (lista para sp_vencer_credenciales_con_cursor)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '15778899'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '15778899'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Casa Natal del Libertador'),
             '2026-11-10 10:00:00', 50.00, 1, 'emitido'
         );
@@ -547,7 +547,7 @@ BEGIN
         -- 6. Cancelada #1
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '18450921'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '18450921'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Panteón Nacional'),
             '2026-12-18 11:00:00', 0.00, 3, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;
@@ -556,7 +556,7 @@ BEGIN
         -- 7. Emitida futura (Estación Barinitas)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '19884512'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '19884512'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Estación Barinitas (Teleférico Mukumbarí)'),
             '2026-12-22 09:00:00', 240.00, 4, 'emitido'
         );
@@ -564,7 +564,7 @@ BEGIN
         -- 8. Emitida futura (Cayo Sombrero)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'P' AND doc_numero = 'BR994021'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'BR994021'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Cayo Sombrero (Parque Nacional Morrocoy)'),
             '2026-12-27 10:30:00', 180.00, 3, 'emitido'
         );
@@ -572,7 +572,7 @@ BEGIN
         -- 9. Emitida futura (Casa del Congreso de Angostura)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'E' AND doc_numero = '82345120'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '82345120'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Casa del Congreso de Angostura'),
             '2026-12-29 10:00:00', 40.00, 2, 'emitido'
         );
@@ -580,7 +580,7 @@ BEGIN
         -- 10. Canjeada por Comercio J-40998877-1 (Casa Natal del Libertador)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '19884512'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '19884512'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Casa Natal del Libertador'),
             '2026-12-11 10:30:00', 80.00, 2, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;
@@ -590,7 +590,7 @@ BEGIN
         -- 11. Canjeada por Guía RTN-6204 / LIC-44901 (Casa de las Ventanas de Hierro)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'P' AND doc_numero = 'BR994021'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'BR994021'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Casa de las Ventanas de Hierro'),
             '2026-12-14 14:30:00', 75.00, 2, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;
@@ -600,7 +600,7 @@ BEGIN
         -- 12. Emitida expirada #2 (lista para sp_vencer_credenciales_con_cursor)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '22310489'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '22310489'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Castillo San Antonio de la Eminencia'),
             '2026-11-05 11:00:00', 45.00, 1, 'emitido'
         );
@@ -608,7 +608,7 @@ BEGIN
         -- 13. Emitida expirada #3 (lista para sp_vencer_credenciales_con_cursor)
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'P' AND doc_numero = 'IT9940218'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'pasaporte' AND doc_numero = 'IT9940218'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Casa del Cable Submarino'),
             '2026-11-15 15:00:00', 60.00, 2, 'emitido'
         );
@@ -616,7 +616,7 @@ BEGIN
         -- 14. Cancelada #2
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'E' AND doc_numero = '82345120'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '82345120'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Estación Barinitas (Teleférico Mukumbarí)'),
             '2026-12-28 12:00:00', 110.00, 2, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;
@@ -625,7 +625,7 @@ BEGIN
         -- 15. Vencida #1
         INSERT INTO credencial_digital (id_visitante, id_hito, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado)
         VALUES (
-            (SELECT id_usuario FROM visitante WHERE doc_letra = 'V' AND doc_numero = '26901234'),
+            (SELECT id_usuario FROM visitante WHERE doc_tipo = 'cedula' AND doc_numero = '26901234'),
             (SELECT id_hito FROM hito_turistico WHERE nombre_hito = 'Plaza Bolívar de Caracas'),
             '2026-10-20 10:00:00', 30.00, 1, 'emitido'
         ) RETURNING cod_verificacion INTO v_cod;

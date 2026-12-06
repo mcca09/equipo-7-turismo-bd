@@ -2,6 +2,30 @@
  * Traduce errores nativos y excepciones de triggers/procedimientos de PostgreSQL
  * a códigos HTTP y mensajes legibles para el frontend.
  */
+const FK_TABLE_LABELS = {
+  parroquia: 'parroquias registradas en este municipio',
+  municipio: 'municipios vinculados',
+  hito_turistico: 'hitos turísticos asociados a esta ubicación',
+  credencial_digital: 'credenciales digitales emitidas o históricas',
+  guia: 'guías turísticos con esta zona operativa asignada',
+  visitante: 'registros de visitantes vinculados',
+  comercio: 'comercios vinculados',
+  institucion: 'instituciones vinculadas',
+  hito_categoria: 'categorías asignadas al hito',
+};
+
+function formatForeignKeyError(detail) {
+  const match = String(detail || '').match(/table "([^"]+)"/i);
+  const tableKey = match?.[1]?.toLowerCase();
+  if (tableKey && FK_TABLE_LABELS[tableKey]) {
+    return `No se puede completar la operación porque existen ${FK_TABLE_LABELS[tableKey]}.`;
+  }
+  if (/is not present in table/i.test(String(detail || ''))) {
+    return 'No se puede completar porque el registro padre seleccionado no existe en la base de datos.';
+  }
+  return 'No se puede completar por integridad referencial (existen registros vinculados o falta el registro padre).';
+}
+
 export function handlePgError(res, error, fallbackMessage = 'Error procesando la solicitud en PostgreSQL.') {
   if (error?.statusCode) {
     return res.status(error.statusCode).json({
@@ -28,7 +52,7 @@ export function handlePgError(res, error, fallbackMessage = 'Error procesando la
   if (code === '23503') {
     return res.status(409).json({
       ok: false,
-      error: `No se puede completar por integridad referencial (hay registros vinculados o falta el registro padre). ${detail}`.trim(),
+      error: formatForeignKeyError(detail),
       pgCode: code,
     });
   }

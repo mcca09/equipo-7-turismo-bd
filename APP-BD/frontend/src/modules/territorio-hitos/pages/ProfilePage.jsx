@@ -4,7 +4,8 @@ import ModalSheet from '../../../shared/components/ModalSheet.jsx';
 import NavIcon from '../../../shared/components/NavIcon.jsx';
 import { useAuth } from '../../../shared/context/AuthContext.jsx';
 import {
-  DOC_LETRAS,
+  DOC_TIPOS,
+  formatDocTipoLabel,
   formatNivelLabel,
   formatRoleLabel,
   GRUPOS_SANGUINEOS,
@@ -109,7 +110,7 @@ export default function ProfilePage({ notify }) {
     setEditError('');
     setEditForm({
       ...(user.detalle || {}),
-      doc_letra: user.detalle?.doc_letra || 'V',
+      doc_tipo: user.detalle?.doc_tipo || 'cedula',
       doc_numero: user.detalle?.doc_numero || '',
       id_estado: user.detalle?.id_estado ? String(user.detalle.id_estado) : '',
       id_municipio_zona: user.detalle?.id_municipio_zona ? String(user.detalle.id_municipio_zona) : '',
@@ -147,7 +148,16 @@ export default function ProfilePage({ notify }) {
       const payload =
         user.tipo_usuario === 'Guia'
           ? { ...editForm, id_municipio_zona: Number(editForm.id_municipio_zona) }
-          : editForm;
+          : user.tipo_usuario === 'Visitante'
+            ? {
+                ...editForm,
+                doc_tipo: editForm.doc_tipo || 'cedula',
+                doc_numero:
+                  editForm.doc_tipo === 'pasaporte'
+                    ? String(editForm.doc_numero || '').trim().toUpperCase()
+                    : String(editForm.doc_numero || '').trim(),
+              }
+            : editForm;
       const res = await usuariosApi.actualizarPerfil(user.id_usuario, payload);
       loginUser(res.data);
       setEditOpen(false);
@@ -511,7 +521,10 @@ export default function ProfilePage({ notify }) {
                 )}
                 {inspectProfile.tipo_usuario === 'Visitante' && (
                   <>
-                    <div><strong>Documento:</strong> {inspectProfile.detalle.doc_letra}-{inspectProfile.detalle.doc_numero}</div>
+                    <div>
+                      <strong>Documento:</strong>{' '}
+                      {formatDocTipoLabel(inspectProfile.detalle.doc_tipo)}: {inspectProfile.detalle.doc_numero}
+                    </div>
                     <div><strong>País de origen:</strong> {inspectProfile.detalle.pais_origen}</div>
                     <div><strong>Idioma nativo:</strong> {inspectProfile.detalle.idioma_nativo}</div>
                     {inspectProfile.detalle.especificaciones_accesibilidad && (
@@ -544,15 +557,27 @@ export default function ProfilePage({ notify }) {
                 <div className="form-row-2">
                   <div className="form-group">
                     <label className="form-label">Tipo de documento</label>
-                    <select className="form-select" required value={editForm.doc_letra || 'V'} onChange={(e) => setEditForm({ ...editForm, doc_letra: e.target.value })}>
-                      {DOC_LETRAS.map((d) => (
+                    <select
+                      className="form-select"
+                      required
+                      value={editForm.doc_tipo || 'cedula'}
+                      onChange={(e) => setEditForm({ ...editForm, doc_tipo: e.target.value })}
+                    >
+                      {DOC_TIPOS.map((d) => (
                         <option key={d.value} value={d.value}>{d.label}</option>
                       ))}
                     </select>
                   </div>
                   <div className="form-group">
                     <label className="form-label">Número de documento</label>
-                    <input type="text" className="form-input" required value={editForm.doc_numero || ''} onChange={(e) => setEditForm({ ...editForm, doc_numero: e.target.value })} />
+                    <input
+                      type="text"
+                      className="form-input"
+                      required
+                      value={editForm.doc_numero || ''}
+                      onChange={(e) => setEditForm({ ...editForm, doc_numero: e.target.value })}
+                      placeholder={editForm.doc_tipo === 'pasaporte' ? 'Ej. IT9940218' : 'Ej. 18450921'}
+                    />
                   </div>
                 </div>
                 <div className="form-row-2">

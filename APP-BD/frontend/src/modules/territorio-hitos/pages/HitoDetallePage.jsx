@@ -235,8 +235,10 @@ export default function HitoDetallePage({ selectedHito, onSelectHito, onNavigate
           title={confirmMode === 'logico' ? 'Cerrar hito permanentemente' : 'Eliminar hito turístico'}
           message={
             confirmMode === 'logico'
-              ? `¿Confirmas cambiar el estado de "${hito.nombre_hito}" a "Cerrado permanentemente"?`
-              : `¿Confirmas eliminar "${hito.nombre_hito}"? Solo se permite si no tiene credenciales activas por usar.`
+              ? `¿Confirmas cambiar el estado de "${hito.nombre_hito}" a "Cerrado permanentemente"? No se permitirá si aún posee credenciales emitidas activas.`
+              : Number(hito.total_credenciales_emitidas || 0) > 0
+                ? `"${hito.nombre_hito}" tiene ${hito.total_credenciales_emitidas} credencial(es) vinculada(s) en la base de datos. Solo puedes eliminarlo físicamente si no tiene historial ni pases emitidos; en caso contrario usa "Cerrar permanentemente".`
+                : `¿Confirmas eliminar definitivamente "${hito.nombre_hito}"? Solo procede si no posee credenciales activas ni historial de pases.`
           }
           confirmLabel={confirmMode === 'logico' ? 'Sí, cerrar destino' : 'Sí, eliminar'}
           loading={deleting}

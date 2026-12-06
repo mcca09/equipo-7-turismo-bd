@@ -275,11 +275,35 @@ export async function eliminarParroquia({ id_parroquia }) {
     err.code = 'P0001';
     throw err;
   }
-  const { rowCount } = await pool.query(
-    'DELETE FROM parroquia WHERE id_parroquia = $1',
-    [idPar]
-  );
-  return rowCount > 0;
+
+  return withTransaction(async (client) => {
+    const parRes = await client.query(
+      'SELECT id_parroquia, nombre_parroquia FROM parroquia WHERE id_parroquia = $1',
+      [idPar]
+    );
+    if (parRes.rowCount === 0) return false;
+
+    const parNombre = parRes.rows[0].nombre_parroquia;
+    const hitosRes = await client.query(
+      'SELECT COUNT(*)::INT AS total FROM hito_turistico WHERE id_parroquia = $1',
+      [idPar]
+    );
+    const totalHitos = hitosRes.rows[0]?.total || 0;
+    if (totalHitos > 0) {
+      const err = new Error(
+        `No se puede eliminar la parroquia "${parNombre}" porque tiene ${totalHitos} hito(s) turístico(s) asociado(s).`
+      );
+      err.statusCode = 409;
+      err.pgCode = '23503';
+      throw err;
+    }
+
+    const { rowCount } = await client.query(
+      'DELETE FROM parroquia WHERE id_parroquia = $1',
+      [idPar]
+    );
+    return rowCount > 0;
+  });
 }
 
 export async function eliminarMunicipio({ id_municipio }) {
@@ -289,7 +313,49 @@ export async function eliminarMunicipio({ id_municipio }) {
     err.code = 'P0001';
     throw err;
   }
+
   return withTransaction(async (client) => {
+    const munRes = await client.query(
+      'SELECT id_municipio, id_estado, nombre_municipio FROM municipio WHERE id_municipio = $1',
+      [idMun]
+    );
+    if (munRes.rowCount === 0) return false;
+
+    const mun = munRes.rows[0];
+    const [estCountRes, parCountRes, guiaCountRes] = await Promise.all([
+      client.query('SELECT COUNT(*)::INT AS total FROM municipio WHERE id_estado = $1', [mun.id_estado]),
+      client.query('SELECT COUNT(*)::INT AS total FROM parroquia WHERE id_municipio = $1', [idMun]),
+      client.query('SELECT COUNT(*)::INT AS total FROM guia WHERE id_municipio_zona = $1', [idMun]),
+    ]);
+
+    if ((estCountRes.rows[0]?.total || 0) <= 1) {
+      const err = new Error(
+        `No se puede eliminar el municipio "${mun.nombre_municipio}" porque un estado debe mantener al menos un municipio asociado (Regla 4.2.2).`
+      );
+      err.code = 'P0001';
+      throw err;
+    }
+
+    const totalParr = parCountRes.rows[0]?.total || 0;
+    if (totalParr > 0) {
+      const err = new Error(
+        `No se puede eliminar el municipio "${mun.nombre_municipio}" porque contiene ${totalParr} parroquia(s). Elimina primero sus parroquias.`
+      );
+      err.statusCode = 409;
+      err.pgCode = '23503';
+      throw err;
+    }
+
+    const totalGuias = guiaCountRes.rows[0]?.total || 0;
+    if (totalGuias > 0) {
+      const err = new Error(
+        `No se puede eliminar el municipio "${mun.nombre_municipio}" porque está asignado como zona operativa de ${totalGuias} guía(s) turístico(s).`
+      );
+      err.statusCode = 409;
+      err.pgCode = '23503';
+      throw err;
+    }
+
     const { rowCount } = await client.query(
       'DELETE FROM municipio WHERE id_municipio = $1',
       [idMun]

@@ -220,40 +220,63 @@ export async function eliminarHito(idHito, mode = 'logico') {
   const id = parsePositiveInt(idHito);
   if (!id) return null;
 
-  const actual = await obtenerHitoDetalle(id);
-  if (!actual) return null;
-
-  const activasRes = await pool.query(
-    `SELECT COUNT(*)::INT AS activas
-     FROM credencial_digital
-     WHERE id_hito = $1
-       AND estado = 'emitido'`,
-    [id]
-  );
-
-  if ((activasRes.rows[0]?.activas || 0) > 0) {
-    const err = new Error(
-      `No se puede desactivar/eliminar "${actual.nombre_hito}" porque posee credenciales digitales activas en estado "emitido" (REQ-CRUD-08).`
-    );
-    err.code = 'P0001';
+  const cleanMode = String(mode || 'logico').trim().toLowerCase();
+  if (cleanMode !== 'logico' && cleanMode !== 'fisico') {
+    const err = new Error('Modo de eliminación inválido. Usa "logico" o "fisico".');
+    err.statusCode = 400;
     throw err;
   }
 
-  if (mode === 'fisico') {
-    return withTransaction(async (client) => {
+  const actual = await obtenerHitoDetalle(id);
+  if (!actual) return null;
+
+  return withTransaction(async (client) => {
+    const activasRes = await client.query(
+      `SELECT COUNT(*)::INT AS activas
+       FROM credencial_digital
+       WHERE id_hito = $1
+         AND estado = 'emitido'`,
+      [id]
+    );
+
+    if ((activasRes.rows[0]?.activas || 0) > 0) {
+      const err = new Error(
+        `No se puede desactivar/eliminar "${actual.nombre_hito}" porque posee credenciales digitales activas en estado "emitido" (REQ-CRUD-08).`
+      );
+      err.code = 'P0001';
+      throw err;
+    }
+
+    if (cleanMode === 'fisico') {
+      const histRes = await client.query(
+        `SELECT COUNT(*)::INT AS total
+         FROM credencial_digital
+         WHERE id_hito = $1`,
+        [id]
+      );
+      const totalCreds = histRes.rows[0]?.total || 0;
+      if (totalCreds > 0) {
+        const err = new Error(
+          `No se puede eliminar físicamente "${actual.nombre_hito}" porque posee ${totalCreds} credencial(es) digital(es) en su historial (canjeadas, vencidas o canceladas). Usa el cierre lógico permanente.`
+        );
+        err.statusCode = 409;
+        err.pgCode = '23503';
+        throw err;
+      }
+
       await client.query('DELETE FROM hito_categoria WHERE id_hito = $1', [id]);
       const delRes = await client.query('DELETE FROM hito_turistico WHERE id_hito = $1', [id]);
       return { deleted: delRes.rowCount > 0, mode: 'fisico' };
-    });
-  }
+    }
 
-  const updRes = await pool.query(
-    `UPDATE hito_turistico
-     SET estado_operativo = 'Cerrado permanentemente'
-     WHERE id_hito = $1
-     RETURNING *`,
-    [id]
-  );
+    const updRes = await client.query(
+      `UPDATE hito_turistico
+       SET estado_operativo = 'Cerrado permanentemente'
+       WHERE id_hito = $1
+       RETURNING *`,
+      [id]
+    );
 
-  return updRes.rowCount > 0 ? { deleted: true, mode: 'logico', hito: updRes.rows[0] } : null;
+    return updRes.rowCount > 0 ? { deleted: true, mode: 'logico', hito: updRes.rows[0] } : null;
+  });
 }

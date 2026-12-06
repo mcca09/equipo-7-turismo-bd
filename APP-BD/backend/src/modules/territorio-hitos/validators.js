@@ -1,4 +1,4 @@
-export const DOC_LETRAS_VALIDAS = ['V', 'E', 'P'];
+export const DOC_TIPOS_VALIDOS = ['cedula', 'pasaporte'];
 export const GRUPOS_SANGUINEOS_VALIDOS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 export const NIVELES_TERRITORIALES_VALIDOS = ['nacional', 'estatal', 'municipal'];
 export const ESTADOS_OPERATIVOS_VALIDOS = [
@@ -74,18 +74,19 @@ export function parseFiniteNumberInRange(value, min, max, label, { allowMinEqual
 }
 
 export function validateVisitantePayload(data) {
-  const docLetra = String(data.doc_letra ?? '').trim().toUpperCase();
-  const docNumero = String(data.doc_numero ?? '').trim();
+  const docTipo = String(data.doc_tipo ?? '').trim().toLowerCase();
+  let docNumero = String(data.doc_numero ?? '').trim();
 
-  if (!DOC_LETRAS_VALIDAS.includes(docLetra)) {
-    throw badRequestError('La letra del documento debe ser V (Venezolano), E (Extranjero) o P (Pasaporte).');
+  if (!DOC_TIPOS_VALIDOS.includes(docTipo)) {
+    throw badRequestError('El tipo de documento debe ser "cedula" o "pasaporte".');
   }
-  if (docLetra === 'P') {
+  if (docTipo === 'pasaporte') {
+    docNumero = docNumero.toUpperCase();
     if (!/^[A-Za-z0-9-]{5,20}$/.test(docNumero)) {
       throw badRequestError('El número de pasaporte debe tener entre 5 y 20 caracteres alfanuméricos o guiones.');
     }
-  } else if (!/^\d{6,10}$/.test(docNumero)) {
-    throw badRequestError(`Para documento ${docLetra}, el número debe contener solo dígitos (entre 6 y 10 cifras).`);
+  } else if (!/^[0-9]{6,10}$/.test(docNumero)) {
+    throw badRequestError('Para cédula, el número de documento debe contener solo entre 6 y 10 dígitos numéricos.');
   }
 
   const nombres = requireNonEmptyText(data.nombres, 'Nombres');
@@ -112,7 +113,7 @@ export function validateVisitantePayload(data) {
       : null;
 
   return {
-    doc_letra: docLetra,
+    doc_tipo: docTipo,
     doc_numero: docNumero,
     nombres,
     apellidos,

@@ -4,8 +4,8 @@ import { useAuth } from '../../../shared/context/AuthContext.jsx';
 import { usuariosApi } from '../api/usuariosApi.js';
 
 const DEMO_ACCOUNTS = [
-  { label: 'Visitante', id: 'V-18450921', icon: 'user' },
-  { label: 'Visitante extranjero', id: 'P-IT9940218', icon: 'compass' },
+  { label: 'Visitante', id: 'cedula: 18450921', icon: 'user' },
+  { label: 'Visitante extranjero', id: 'pasaporte: IT9940218', icon: 'compass' },
   { label: 'Guía', id: 'RTN-4892', icon: 'map' },
   { label: 'Comercio', id: 'J-30112233-4', icon: 'store' },
   { label: 'Institución', id: 'G-20001122-3', icon: 'building' },
@@ -15,7 +15,7 @@ export default function LoginPage({ onNavigate, notify }) {
   const { loginUser } = useAuth();
   const [splitDocMode, setSplitDocMode] = useState(false);
   const [identificador, setIdentificador] = useState('');
-  const [docLetra, setDocLetra] = useState('V');
+  const [docTipo, setDocTipo] = useState('cedula');
   const [docNumero, setDocNumero] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -38,7 +38,7 @@ export default function LoginPage({ onNavigate, notify }) {
     setLoading(true);
     try {
       const payload = splitDocMode
-        ? { doc_letra: docLetra, doc_numero: docNumero.trim(), contrasena }
+        ? { doc_tipo: docTipo, doc_numero: docNumero.trim(), contrasena }
         : { identificador: identificador.trim(), contrasena };
       const res = await usuariosApi.login(payload);
       loginUser(res.data, res.token);
@@ -77,7 +77,7 @@ export default function LoginPage({ onNavigate, notify }) {
 
           <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>Inicia sesión en tu cuenta</h2>
           <p style={{ fontSize: '13px', color: 'var(--text-500)', marginBottom: '14px' }}>
-            Usa tu documento (V/E/P), RTN, RIF o denominación oficial registrada.
+            Usa tu documento (cédula o pasaporte), RTN, RIF o denominación oficial registrada.
           </p>
 
           {errorMsg && (
@@ -110,21 +110,20 @@ export default function LoginPage({ onNavigate, notify }) {
                     padding: 0,
                   }}
                 >
-                  {splitDocMode ? 'Usar campo único' : 'Ingresar V / E / P por separado'}
+                  {splitDocMode ? 'Usar campo único' : 'Ingresar tipo y número por separado'}
                 </button>
               </div>
 
               {splitDocMode ? (
-                <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '132px 1fr', gap: '8px' }}>
                   <select
                     className="form-select"
-                    value={docLetra}
-                    onChange={(e) => setDocLetra(e.target.value)}
-                    aria-label="Letra de documento"
+                    value={docTipo}
+                    onChange={(e) => setDocTipo(e.target.value)}
+                    aria-label="Tipo de documento"
                   >
-                    <option value="V">V — Nac.</option>
-                    <option value="E">E — Ext.</option>
-                    <option value="P">P — Pas.</option>
+                    <option value="cedula">Cédula</option>
+                    <option value="pasaporte">Pasaporte</option>
                   </select>
                   <input
                     type="text"
@@ -132,7 +131,7 @@ export default function LoginPage({ onNavigate, notify }) {
                     required
                     value={docNumero}
                     onChange={(e) => setDocNumero(e.target.value)}
-                    placeholder="Ej. 18450921 o IT9940218"
+                    placeholder={docTipo === 'pasaporte' ? 'Ej. IT9940218' : 'Ej. 18450921'}
                   />
                 </div>
               ) : (
@@ -146,7 +145,7 @@ export default function LoginPage({ onNavigate, notify }) {
                     required
                     value={identificador}
                     onChange={(e) => setIdentificador(e.target.value)}
-                    placeholder="Ej. V-18450921, RTN-4892, J-30112233-4 o IPC"
+                    placeholder="Ej. cedula: 18450921, RTN-4892, J-30112233-4 o IPC"
                   />
                 </div>
               )}
@@ -197,10 +196,10 @@ export default function LoginPage({ onNavigate, notify }) {
                     onClick={() => {
                       setSplitDocMode(false);
                       setIdentificador(acc.id);
-                      const m = acc.id.match(/^([VEP])-(.+)$/);
+                      const m = acc.id.match(/^(cedula|pasaporte)\s*[:\-]\s*(.+)$/i);
                       if (m) {
-                        setDocLetra(m[1]);
-                        setDocNumero(m[2]);
+                        setDocTipo(m[1].toLowerCase());
+                        setDocNumero(m[2].trim());
                       }
                       setContrasena('Clave2026*');
                     }}

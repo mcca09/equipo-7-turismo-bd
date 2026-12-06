@@ -97,15 +97,15 @@ export async function listarCatalogosCredencial(user = null) {
   const visitorsQuery =
     user?.tipo_usuario === 'Visitante'
       ? pool.query(
-          `SELECT id_usuario, doc_letra, doc_numero,
-                  (doc_letra || '-' || doc_numero) AS documento,
+          `SELECT id_usuario, doc_tipo, doc_numero,
+                  (doc_tipo || ': ' || doc_numero) AS documento,
                   nombres, apellidos
            FROM visitante WHERE id_usuario = $1`,
           [Number(user.id_usuario)]
         )
       : pool.query(
-          `SELECT id_usuario, doc_letra, doc_numero,
-                  (doc_letra || '-' || doc_numero) AS documento,
+          `SELECT id_usuario, doc_tipo, doc_numero,
+                  (doc_tipo || ': ' || doc_numero) AS documento,
                   nombres, apellidos
            FROM visitante ORDER BY apellidos ASC, nombres ASC`
         );
