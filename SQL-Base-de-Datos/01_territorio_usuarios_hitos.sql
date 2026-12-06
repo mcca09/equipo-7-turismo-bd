@@ -65,112 +65,124 @@ CREATE SEQUENCE seq_auditoria_id
     CACHE 1;
 
 CREATE TABLE estado (
-    id_estado     INT         PRIMARY KEY DEFAULT nextval('seq_estado_id'),
-    nombre_estado VARCHAR(80) NOT NULL UNIQUE
-        CONSTRAINT chk_estado_nombre_no_vacio CHECK (length(trim(nombre_estado)) > 0)
+    id_estado     INT         CONSTRAINT PK_estado PRIMARY KEY DEFAULT nextval('seq_estado_id'),
+    nombre_estado VARCHAR(80) NOT NULL
+        CONSTRAINT AK_estado UNIQUE
+        CONSTRAINT DOM_estado__nombre_estado CHECK (length(trim(nombre_estado)) > 0)
 );
 
 CREATE TABLE municipio (
-    id_municipio     INT         PRIMARY KEY DEFAULT nextval('seq_municipio_id'),
-    id_estado        INT         NOT NULL REFERENCES estado(id_estado),
+    id_municipio     INT         CONSTRAINT PK_municipio PRIMARY KEY DEFAULT nextval('seq_municipio_id'),
+    id_estado        INT         NOT NULL,
     nombre_municipio VARCHAR(80) NOT NULL
-        CONSTRAINT chk_municipio_nombre_no_vacio CHECK (length(trim(nombre_municipio)) > 0),
-    UNIQUE (id_estado, nombre_municipio)
+        CONSTRAINT DOM_municipio__nombre_municipio CHECK (length(trim(nombre_municipio)) > 0),
+    CONSTRAINT FK_municipio_estado FOREIGN KEY (id_estado) REFERENCES estado(id_estado),
+    CONSTRAINT AK_municipio UNIQUE (id_estado, nombre_municipio)
 );
 
 CREATE TABLE parroquia (
-    id_parroquia     INT         PRIMARY KEY DEFAULT nextval('seq_parroquia_id'),
-    id_municipio     INT         NOT NULL REFERENCES municipio(id_municipio),
+    id_parroquia     INT         CONSTRAINT PK_parroquia PRIMARY KEY DEFAULT nextval('seq_parroquia_id'),
+    id_municipio     INT         NOT NULL,
     nombre_parroquia VARCHAR(80) NOT NULL
-        CONSTRAINT chk_parroquia_nombre_no_vacio CHECK (length(trim(nombre_parroquia)) > 0),
-    UNIQUE (id_municipio, nombre_parroquia)
+        CONSTRAINT DOM_parroquia__nombre_parroquia CHECK (length(trim(nombre_parroquia)) > 0),
+    CONSTRAINT FK_parroquia_municipio FOREIGN KEY (id_municipio) REFERENCES municipio(id_municipio),
+    CONSTRAINT AK_parroquia UNIQUE (id_municipio, nombre_parroquia)
 );
 
 CREATE TABLE usuario (
-    id_usuario   INT          PRIMARY KEY DEFAULT nextval('seq_usuario_id'),
+    id_usuario   INT          CONSTRAINT PK_usuario PRIMARY KEY DEFAULT nextval('seq_usuario_id'),
     contrasena   VARCHAR(255) NOT NULL
-        CONSTRAINT chk_usuario_contrasena_no_vacia CHECK (length(trim(contrasena)) > 0),
+        CONSTRAINT DOM_usuario__contrasena CHECK (length(trim(contrasena)) >= 8),
     tipo_usuario VARCHAR(20)  NOT NULL
-        CONSTRAINT chk_usuario_tipo_valido CHECK (tipo_usuario IN ('Visitante', 'Guia', 'Comercio', 'Institucion'))
+        CONSTRAINT DOM_usuario__tipo_usuario CHECK (tipo_usuario IN ('Visitante', 'Guia', 'Comercio', 'Institucion'))
 );
 
 CREATE TABLE visitante (
-    id_usuario                     INT          PRIMARY KEY REFERENCES usuario(id_usuario),
+    id_usuario                     INT          CONSTRAINT PK_visitante PRIMARY KEY,
     doc_tipo                       VARCHAR(15)  NOT NULL
-        CONSTRAINT chk_visitante_doc_tipo CHECK (doc_tipo IN ('cedula', 'pasaporte')),
-    doc_numero                     VARCHAR(20)  NOT NULL
-        CONSTRAINT chk_visitante_doc_numero CHECK (
-            length(trim(doc_numero)) > 0
-            AND (
-                (doc_tipo = 'cedula' AND doc_numero ~ '^[0-9]{6,10}$')
-                OR (doc_tipo = 'pasaporte' AND doc_numero ~ '^[0-9]{5,20}$')
-            )
-        ),
+        CONSTRAINT DOM_visitante__doc_tipo CHECK (doc_tipo IN ('cedula', 'pasaporte')),
+    doc_numero                     VARCHAR(20)  NOT NULL,
     nombres                        VARCHAR(100) NOT NULL,
     apellidos                      VARCHAR(100) NOT NULL,
     pais_origen                    VARCHAR(80)  NOT NULL,
     idioma_nativo                  VARCHAR(50)  NOT NULL,
     telf_emergencia                VARCHAR(25)  NOT NULL,
     grupo_sanguineo                VARCHAR(10)
-        CONSTRAINT chk_visitante_grupo_sanguineo CHECK (
+        CONSTRAINT DOM_visitante__grupo_sanguineo CHECK (
             grupo_sanguineo IS NULL
             OR grupo_sanguineo IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
         ),
     especificaciones_accesibilidad TEXT,
-    UNIQUE (doc_tipo, doc_numero)
+    CONSTRAINT FK_visitante_usuario FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario),
+    CONSTRAINT AK_visitante UNIQUE (doc_tipo, doc_numero),
+    CONSTRAINT EXP_visitante_R_1 CHECK (
+        length(trim(doc_numero)) > 0
+        AND (
+            (doc_tipo = 'cedula' AND doc_numero ~ '^[0-9]{6,10}$')
+            OR (doc_tipo = 'pasaporte' AND doc_numero ~ '^[0-9]{5,20}$')
+        )
+    )
 );
 
 CREATE TABLE guia (
-    id_usuario           INT            PRIMARY KEY REFERENCES usuario(id_usuario),
+    id_usuario           INT            CONSTRAINT PK_guia PRIMARY KEY,
     nro_rtn              VARCHAR(30)    NOT NULL
-        CONSTRAINT chk_guia_rtn_no_vacio CHECK (length(trim(nro_rtn)) > 0),
+        CONSTRAINT DOM_guia__nro_rtn CHECK (length(trim(nro_rtn)) > 0),
     cod_licencia         VARCHAR(30)    NOT NULL
-        CONSTRAINT chk_guia_licencia_no_vacia CHECK (length(trim(cod_licencia)) > 0),
+        CONSTRAINT DOM_guia__cod_licencia CHECK (length(trim(cod_licencia)) > 0),
     acreditacion_oficial VARCHAR(100)   NOT NULL,
     anos_trayectoria     INT            NOT NULL
-        CONSTRAINT chk_guia_anos_trayectoria CHECK (anos_trayectoria >= 0),
+        CONSTRAINT DOM_guia__anos_trayectoria CHECK (anos_trayectoria >= 0),
     especialidades       TEXT           NOT NULL,
     idiomas_dominados    VARCHAR(150)   NOT NULL,
     tarifa_hora          NUMERIC(10, 2) NOT NULL
-        CONSTRAINT chk_guia_tarifa_hora CHECK (tarifa_hora > 0),
-    id_municipio_zona    INT            NOT NULL REFERENCES municipio(id_municipio),
-    UNIQUE (nro_rtn, cod_licencia)
+        CONSTRAINT DOM_guia__tarifa_hora CHECK (tarifa_hora > 0),
+    id_municipio_zona    INT            NOT NULL,
+    CONSTRAINT FK_guia_usuario FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario),
+    CONSTRAINT FK_guia_municipio FOREIGN KEY (id_municipio_zona) REFERENCES municipio(id_municipio),
+    CONSTRAINT AK_guia UNIQUE (nro_rtn, cod_licencia)
 );
 
 CREATE TABLE comercio (
-    id_usuario            INT          PRIMARY KEY REFERENCES usuario(id_usuario),
-    rif                   VARCHAR(20)  NOT NULL UNIQUE
-        CONSTRAINT chk_comercio_rif_no_vacio CHECK (length(trim(rif)) > 0),
-    razon_social          VARCHAR(150) NOT NULL UNIQUE
-        CONSTRAINT chk_comercio_razon_no_vacia CHECK (length(trim(razon_social)) > 0),
+    id_usuario            INT          CONSTRAINT PK_comercio PRIMARY KEY,
+    rif                   VARCHAR(20)  NOT NULL
+        CONSTRAINT AK_comercio_rif UNIQUE
+        CONSTRAINT DOM_comercio__rif CHECK (length(trim(rif)) > 0),
+    razon_social          VARCHAR(150) NOT NULL
+        CONSTRAINT AK_comercio_razon_social UNIQUE
+        CONSTRAINT DOM_comercio__razon_social CHECK (length(trim(razon_social)) > 0),
     categoria_comercial   VARCHAR(80)  NOT NULL,
     aforo                 INT          NOT NULL
-        CONSTRAINT chk_comercio_aforo CHECK (aforo > 0),
+        CONSTRAINT DOM_comercio__aforo CHECK (aforo > 0),
     nro_permiso_sanitario VARCHAR(50)  NOT NULL
-        CONSTRAINT chk_comercio_permiso_sanitario CHECK (length(trim(nro_permiso_sanitario)) > 0),
+        CONSTRAINT DOM_comercio__nro_permiso_sanitario CHECK (length(trim(nro_permiso_sanitario)) > 0),
     horario_atencion      VARCHAR(100) NOT NULL,
-    cuenta_bancaria       VARCHAR(30)  NOT NULL
+    cuenta_bancaria       VARCHAR(30)  NOT NULL,
+    CONSTRAINT FK_comercio_usuario FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario)
 );
 
 CREATE TABLE institucion (
-    id_usuario           INT          PRIMARY KEY REFERENCES usuario(id_usuario),
-    rif                  VARCHAR(20)  NOT NULL UNIQUE
-        CONSTRAINT chk_institucion_rif_no_vacio CHECK (length(trim(rif)) > 0),
-    denominacion_oficial VARCHAR(150) NOT NULL UNIQUE
-        CONSTRAINT chk_institucion_denom_no_vacia CHECK (length(trim(denominacion_oficial)) > 0),
+    id_usuario           INT          CONSTRAINT PK_institucion PRIMARY KEY,
+    rif                  VARCHAR(20)  NOT NULL
+        CONSTRAINT AK_institucion_rif UNIQUE
+        CONSTRAINT DOM_institucion__rif CHECK (length(trim(rif)) > 0),
+    denominacion_oficial VARCHAR(150) NOT NULL
+        CONSTRAINT AK_institucion_denominacion_oficial UNIQUE
+        CONSTRAINT DOM_institucion__denominacion_oficial CHECK (length(trim(denominacion_oficial)) > 0),
     nivel_territorial    VARCHAR(20)  NOT NULL
-        CONSTRAINT chk_institucion_nivel_territorial CHECK (nivel_territorial IN ('nacional', 'estatal', 'municipal')),
+        CONSTRAINT DOM_institucion__nivel_territorial CHECK (nivel_territorial IN ('nacional', 'estatal', 'municipal')),
     funcionario_enlace   VARCHAR(120) NOT NULL,
-    decreto_adscripcion  VARCHAR(120) NOT NULL
+    decreto_adscripcion  VARCHAR(120) NOT NULL,
+    CONSTRAINT FK_institucion_usuario FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario)
 );
 
 CREATE TABLE hito_turistico (
-    id_hito          INT            PRIMARY KEY DEFAULT nextval('seq_hito_id'),
-    id_parroquia     INT            NOT NULL REFERENCES parroquia(id_parroquia),
+    id_hito          INT            CONSTRAINT PK_hito_turistico PRIMARY KEY DEFAULT nextval('seq_hito_id'),
+    id_parroquia     INT            NOT NULL,
     nombre_hito      VARCHAR(120)   NOT NULL
-        CONSTRAINT chk_hito_nombre_no_vacio CHECK (length(trim(nombre_hito)) > 0),
+        CONSTRAINT DOM_hito_turistico__nombre_hito CHECK (length(trim(nombre_hito)) > 0),
     estado_operativo VARCHAR(35)    NOT NULL
-        CONSTRAINT chk_hito_estado_operativo CHECK (estado_operativo IN (
+        CONSTRAINT DOM_hito_turistico__estado_operativo CHECK (estado_operativo IN (
             'Disponible',
             'En restauración',
             'Clausurado temporalmente',
@@ -180,40 +192,46 @@ CREATE TABLE hito_turistico (
     es_libre_acceso  BOOLEAN        NOT NULL,
     descripcion      TEXT           NOT NULL,
     latitud          NUMERIC(10, 7) NOT NULL
-        CONSTRAINT chk_hito_latitud CHECK (latitud BETWEEN -90 AND 90),
+        CONSTRAINT DOM_hito_turistico__latitud CHECK (latitud BETWEEN -90 AND 90),
     longitud         NUMERIC(10, 7) NOT NULL
-        CONSTRAINT chk_hito_longitud CHECK (longitud BETWEEN -180 AND 180),
+        CONSTRAINT DOM_hito_turistico__longitud CHECK (longitud BETWEEN -180 AND 180),
     altitud          NUMERIC(8, 2)  NOT NULL,
-    UNIQUE (id_parroquia, nombre_hito)
+    CONSTRAINT FK_hito_turistico_parroquia FOREIGN KEY (id_parroquia) REFERENCES parroquia(id_parroquia),
+    CONSTRAINT AK_hito_turistico UNIQUE (id_parroquia, nombre_hito)
 );
 
 CREATE TABLE hito_categoria (
-    id_hito   INT         NOT NULL REFERENCES hito_turistico(id_hito),
+    id_hito   INT         NOT NULL,
     categoria VARCHAR(30) NOT NULL
-        CONSTRAINT chk_hito_categoria_dominio CHECK (categoria IN ('hito_turistico', 'hito_cultural', 'hito_natural')),
-    PRIMARY KEY (id_hito, categoria)
+        CONSTRAINT DOM_hito_categoria__categoria CHECK (categoria IN ('hito_turistico', 'hito_cultural', 'hito_natural')),
+    CONSTRAINT PK_hito_categoria PRIMARY KEY (id_hito, categoria),
+    CONSTRAINT FK_hito_categoria_hito_turistico FOREIGN KEY (id_hito) REFERENCES hito_turistico(id_hito)
 );
 
 CREATE TABLE credencial_digital (
-    cod_verificacion   VARCHAR(40)    PRIMARY KEY DEFAULT ('RV-' || LPAD(nextval('seq_credencial_cod')::TEXT, 6, '0')),
-    id_visitante       INT            NOT NULL REFERENCES visitante(id_usuario),
-    id_hito            INT            NOT NULL REFERENCES hito_turistico(id_hito),
-    id_comercio        INT            REFERENCES comercio(id_usuario),
-    id_guia            INT            REFERENCES guia(id_usuario),
+    cod_verificacion   VARCHAR(40)    CONSTRAINT PK_credencial_digital PRIMARY KEY DEFAULT ('RV-' || LPAD(nextval('seq_credencial_cod')::TEXT, 6, '0')),
+    id_visitante       INT            NOT NULL,
+    id_hito            INT            NOT NULL,
+    id_comercio        INT,
+    id_guia            INT,
     fecha_hora_visita  TIMESTAMP      NOT NULL,
     monto_abonado      NUMERIC(10, 2) NOT NULL
-        CONSTRAINT chk_credencial_monto_abonado CHECK (monto_abonado >= 0),
+        CONSTRAINT DOM_credencial_digital__monto_abonado CHECK (monto_abonado >= 0),
     cant_beneficiarios INT            NOT NULL
-        CONSTRAINT chk_credencial_cant_beneficiarios CHECK (cant_beneficiarios >= 1),
+        CONSTRAINT DOM_credencial_digital__cant_beneficiarios CHECK (cant_beneficiarios >= 1),
     estado             VARCHAR(20)    NOT NULL
-        CONSTRAINT chk_credencial_estado CHECK (estado IN ('emitido', 'canjeado', 'cancelado', 'vencido'))
+        CONSTRAINT DOM_credencial_digital__estado CHECK (estado IN ('emitido', 'canjeado', 'cancelado', 'vencido')),
+    CONSTRAINT FK_credencial_digital_visitante FOREIGN KEY (id_visitante) REFERENCES visitante(id_usuario),
+    CONSTRAINT FK_credencial_digital_hito_turistico FOREIGN KEY (id_hito) REFERENCES hito_turistico(id_hito),
+    CONSTRAINT FK_credencial_digital_comercio FOREIGN KEY (id_comercio) REFERENCES comercio(id_usuario),
+    CONSTRAINT FK_credencial_digital_guia FOREIGN KEY (id_guia) REFERENCES guia(id_usuario)
 );
 
 CREATE TABLE auditoria_territorio_hitos (
-    id_auditoria     BIGINT      PRIMARY KEY DEFAULT nextval('seq_auditoria_id'),
+    id_auditoria     BIGINT      CONSTRAINT PK_auditoria_territorio_hitos PRIMARY KEY DEFAULT nextval('seq_auditoria_id'),
     tabla_afectada   VARCHAR(60) NOT NULL,
     operacion        VARCHAR(10) NOT NULL
-        CONSTRAINT chk_auditoria_operacion CHECK (operacion IN ('INSERT', 'UPDATE', 'DELETE')),
+        CONSTRAINT DOM_auditoria_territorio_hitos__operacion CHECK (operacion IN ('INSERT', 'UPDATE', 'DELETE')),
     clave_registro   TEXT,
     usuario_bd       VARCHAR(80) NOT NULL DEFAULT SESSION_USER,
     fecha_hora       TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -242,7 +260,7 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_id_estado INT;
+    v_id_estado estado.id_estado%TYPE;
     v_count     INT;
 BEGIN
     v_id_estado := COALESCE(NEW.id_estado, OLD.id_estado);
@@ -280,7 +298,7 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_id_municipio INT;
+    v_id_municipio municipio.id_municipio%TYPE;
     v_count        INT;
 BEGIN
     v_id_municipio := COALESCE(NEW.id_municipio, OLD.id_municipio);
@@ -318,7 +336,7 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_id    INT;
+    v_id    usuario.id_usuario%TYPE;
     v_total INT := 0;
 BEGIN
     v_id := COALESCE(NEW.id_usuario, OLD.id_usuario);
@@ -380,8 +398,8 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_tipo_usuario      VARCHAR(20);
-    v_subclase_esperada VARCHAR(20) := TG_ARGV[0];
+    v_tipo_usuario      usuario.tipo_usuario%TYPE;
+    v_subclase_esperada usuario.tipo_usuario%TYPE := TG_ARGV[0];
     v_otra_subclase     INT := 0;
 BEGIN
     SELECT tipo_usuario INTO v_tipo_usuario
@@ -474,7 +492,7 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_id_hito INT;
+    v_id_hito hito_turistico.id_hito%TYPE;
     v_count   INT;
 BEGIN
     v_id_hito := COALESCE(NEW.id_hito, OLD.id_hito);
@@ -547,10 +565,10 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_estado_op      VARCHAR(35);
-    v_libre_acceso   BOOLEAN;
-    v_horario_visita VARCHAR(100);
-    v_nombre_hito    VARCHAR(120);
+    v_estado_op      hito_turistico.estado_operativo%TYPE;
+    v_libre_acceso   hito_turistico.es_libre_acceso%TYPE;
+    v_horario_visita hito_turistico.horario_visita%TYPE;
+    v_nombre_hito    hito_turistico.nombre_hito%TYPE;
     v_horas          TEXT[];
     v_hora_visita    TIME;
     v_apertura       TIME;
@@ -1092,7 +1110,7 @@ CREATE OR REPLACE PROCEDURE sp_registrar_hito(
 )
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_cat VARCHAR(30);
+    v_cat hito_categoria.categoria%TYPE;
 BEGIN
     IF p_categorias IS NULL
        OR COALESCE(array_length(p_categorias, 1), 0) < 1
@@ -1416,7 +1434,7 @@ DECLARE
         WHERE estado = 'emitido'
           AND fecha_hora_visita < NOW()
         FOR UPDATE;
-    v_cod VARCHAR(40);
+    v_cod credencial_digital.cod_verificacion%TYPE;
 BEGIN
     p_total_vencidas := 0;
     OPEN cur_expiradas;
