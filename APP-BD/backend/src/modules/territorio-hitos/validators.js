@@ -29,16 +29,18 @@ export function requireNonEmptyText(value, label) {
   return clean;
 }
 
+export const PASSWORD_MIN_LENGTH = 8;
+
 export function validatePasswordInput(value, { required = true } = {}) {
   const raw = value === undefined || value === null ? '' : String(value);
   if (!raw.trim()) {
     if (required) {
-      throw badRequestError('La contraseña debe tener al menos 6 caracteres.');
+      throw badRequestError(`La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`);
     }
     return null;
   }
-  if (raw.length < 6) {
-    throw badRequestError('La contraseña debe tener al menos 6 caracteres.');
+  if (raw.length < PASSWORD_MIN_LENGTH) {
+    throw badRequestError(`La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`);
   }
   return raw;
 }

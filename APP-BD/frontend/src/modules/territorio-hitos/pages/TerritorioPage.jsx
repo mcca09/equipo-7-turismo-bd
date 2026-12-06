@@ -95,6 +95,7 @@ export default function TerritorioPage({ notify }) {
       setForm({
         id_estado: defaultEstId,
         nombre_municipio: '',
+        nombre_parroquia_inicial: '',
       });
       setModalMode(mode);
       return;
@@ -153,13 +154,14 @@ export default function TerritorioPage({ notify }) {
     try {
       if (modalMode === 'estado') {
         await territorioApi.crearEstado(form);
-        notify('Estado y municipio inicial registrados correctamente.');
+        notify('Estado, municipio y parroquia inicial registrados correctamente.');
       } else if (modalMode === 'municipio') {
         await territorioApi.crearMunicipio({
           id_estado: Number(form.id_estado),
           nombre_municipio: form.nombre_municipio,
+          nombre_parroquia_inicial: form.nombre_parroquia_inicial,
         });
-        notify('Municipio agregado correctamente.');
+        notify('Municipio y parroquia inicial agregados correctamente.');
       } else if (modalMode === 'parroquia') {
         await territorioApi.crearParroquia({
           id_municipio: Number(form.id_municipio),
@@ -398,8 +400,8 @@ export default function TerritorioPage({ notify }) {
                   <input type="text" className="form-input" required value={form.nombre_municipio_inicial} onChange={(e) => setForm({ ...form, nombre_municipio_inicial: e.target.value })} placeholder="Ej. Miranda" />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Parroquia inicial (opcional)</label>
-                  <input type="text" className="form-input" value={form.nombre_parroquia_inicial} onChange={(e) => setForm({ ...form, nombre_parroquia_inicial: e.target.value })} placeholder="Ej. Santa Ana" />
+                  <label className="form-label">Parroquia inicial (obligatoria)</label>
+                  <input type="text" className="form-input" required value={form.nombre_parroquia_inicial} onChange={(e) => setForm({ ...form, nombre_parroquia_inicial: e.target.value })} placeholder="Ej. Santa Ana" />
                 </div>
               </>
             )}
@@ -414,7 +416,11 @@ export default function TerritorioPage({ notify }) {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Nombre del municipio</label>
-                  <input type="text" className="form-input" required value={form.nombre_municipio} onChange={(e) => setForm({ ...form, nombre_municipio: e.target.value })} />
+                  <input type="text" className="form-input" required value={form.nombre_municipio} onChange={(e) => setForm({ ...form, nombre_municipio: e.target.value })} placeholder="Ej. Guaicaipuro" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Parroquia inicial (obligatoria)</label>
+                  <input type="text" className="form-input" required value={form.nombre_parroquia_inicial} onChange={(e) => setForm({ ...form, nombre_parroquia_inicial: e.target.value })} placeholder="Ej. Los Teques" />
                 </div>
               </>
             )}
@@ -507,7 +513,7 @@ export default function TerritorioPage({ notify }) {
             confirmDelete.type === 'parroquia'
               ? Number(confirmDelete.row.total_hitos_parroquia || 0) > 0
                 ? `La parroquia "${confirmDelete.row.nombre_parroquia}" tiene ${confirmDelete.row.total_hitos_parroquia} hito(s) turístico(s) asociado(s), por lo que la base de datos impedirá eliminarla hasta desvincularlos.`
-                : `¿Seguro que deseas eliminar la parroquia "${confirmDelete.row.nombre_parroquia}"? Solo es posible si no tiene hitos asociados.`
+                : `¿Seguro que deseas eliminar la parroquia "${confirmDelete.row.nombre_parroquia}"? Solo es posible si no tiene hitos asociados y no es la única parroquia del municipio.`
               : `¿Seguro que deseas eliminar el municipio "${confirmDelete.row.nombre_municipio}"? Solo es posible si no tiene parroquias ni guías asignados y no es el último municipio del estado.`
           }
           confirmLabel="Sí, eliminar"

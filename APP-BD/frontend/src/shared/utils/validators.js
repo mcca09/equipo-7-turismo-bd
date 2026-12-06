@@ -103,6 +103,24 @@ export function normalizeVisitTimestamp(value) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 }
 
+export const PASSWORD_MIN_LENGTH = 8;
+
+export function validatePasswordForm(password, { required = true, confirmPassword } = {}) {
+  const raw = password === undefined || password === null ? '' : String(password);
+  if (!raw.trim()) {
+    return required ? `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.` : null;
+  }
+  if (raw.length < PASSWORD_MIN_LENGTH) {
+    return required
+      ? `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`
+      : `La nueva contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`;
+  }
+  if (confirmPassword !== undefined && raw !== String(confirmPassword ?? '')) {
+    return 'Las contraseñas no coinciden.';
+  }
+  return null;
+}
+
 export function validateVisitanteForm(data) {
   const docTipo = String(data.doc_tipo || '').trim().toLowerCase();
   const docNumero = String(data.doc_numero || '').trim();
