@@ -188,7 +188,7 @@ Todas las cuentas de prueba creadas por `APP-BD/database/seed_datos_prueba.sql` 
 
 ## Modificaciones respecto al Modelo ER Inicial
 
-Para llevar el diagrama conceptual inicial (**ER - Turismo Grupo 7**) al esquema físico normalizado en PostgreSQL 19 (sin `CASCADE`, con secuencias explícitas y cumplimiento del modelo relacional Navathe), se aplicaron los siguientes cambios documentados:
+Se aplicaron los siguientes cambios derivados de las correcciones de la entrega 1:
 
 ### 1. Módulo Territorio, Usuarios, Hitos y Credenciales (`01_territorio_usuarios_hitos.sql`)
 
