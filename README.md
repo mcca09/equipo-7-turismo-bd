@@ -36,22 +36,22 @@ equipo-7-turismo-bd/
 ├── README.md
 ├── SQL-Base-de-Datos/
 │   ├── 01_territorio_usuarios_hitos.sql         # Tablas base (11), roles DCL, triggers, SPs, vistas y cursores (REP-01, REP-02)
-│   ├── 02_vias_paradas_ra_itinerario.sql        # Vías, paradas, RA 3D, itinerarios (6 tablas), cursores y DCL
+│   ├── 02_vias_paradas_ra_itinerario.sql        # Vías, paradas, RA 3D, itinerarios, cursores y DCL
 │   ├── 02_seed_y_pruebas_vias_paradas_ra.sql    # Datos de prueba + 7 pruebas automáticas del módulo 02
-│   ├── 03_rutas_promociones_incidencias.sql     # Rutas, promos, evaluaciones, incidencias, auditoría (9 tablas), REP-03, REP-04
-│   ├── 03_seed_y_pruebas_rutas_promociones.sql  # Datos de prueba + 5 pruebas automáticas del módulo 03
+│   ├── 03_rutas_promociones_incidencias.sql     # Rutas, promos, evaluaciones, incidencias, auditoría, REP-03, REP-04
+│   ├── 03_seed_y_pruebas_rutas_promociones.sql  # Datos de prueba + pruebas automáticas del módulo 03
 │   └── 04_relaciones_cruzadas_rutas.sql         # Tablas puente ruta_via / ruta_parada, FKs cruzadas 04 y vista unificada REP-04
 ├── APP-BD/
 │   ├── README.md
 │   ├── CONTEXTO_COMPANEROS_EQUIPO_7.txt         # Guía de integración modular por integrante
 │   ├── package.json                             # Orquestador concurrently (API :4000 + Vite :5173)
 │   ├── database/
-│   │   └── seed_datos_prueba.sql                # Seed idempotente (6 estados, 12 municipios, 18 parroquias, 20 usuarios, 16 hitos, 15 credenciales)
+│   │   └── seed_datos_prueba.sql                # Seed idempotente )
 │   ├── backend/
 │   │   ├── .env.example
 │   │   └── src/modules/                         # territorio-hitos/, vias-paradas-ra/, rutas-promociones/
 │   └── frontend/
-│       └── src/                                 # App React 19 (10 pestañas móviles en grilla 5x2 y cabecera de 2 niveles en escritorio)
+│       └── src/                                 # App React 19 
 └── Reportes/
     ├── README.md
     ├── package.json                             # Orquestador concurrently (API :4100 + Vite :5174)
@@ -173,8 +173,6 @@ Todas las cuentas de prueba creadas por `APP-BD/database/seed_datos_prueba.sql` 
 ## Arquitectura de aplicaciones y reportes
 
 - **APP-BD (`http://localhost:5173`):**
-  - Autenticación con token HMAC (`Authorization: Bearer ...`) y control de acceso por rol (**RBAC**).
-  - Modo **Celular** (marco móvil con barra inferior de 10 accesos en grilla `5×2`) y modo **Ampliar** (cabecera de 2 niveles con los 10 botones agrupados y visibles sin recortes).
   - Módulos integrados:
     - *Territorio y Pases:* `Hitos`, `Territorio`, `Boletos` (emisión y canje QR), `Perfil` (y directorio por rol).
     - *Vías, Paradas y RA:* `Paradas` (vías, paradas y cercanía a hitos), `RA 3D` (anclajes con ID automático o manual + motor euclidiano `VA-01`), `Itinerarios` (creación, hitos visitados y cursor `FOR UPDATE` para vencidos).
@@ -196,8 +194,6 @@ Para llevar el diagrama conceptual inicial (**ER - Turismo Grupo 7**) al esquema
 
 | Elemento | En el ER Inicial | Implementación final en PostgreSQL | Justificación técnica |
 |---|---|---|---|
-| **Jerarquía territorial (`estado`, `municipio`, `parroquia`) y `hito_turistico`** | Claves primarias naturales compuestas de hasta 4 atributos texto (`nombre_estado`, `nombre_municipio`, `nombre_parroquia`, `nombre_hito`). | Claves primarias subrogadas `INT` con secuencias (`seq_estado_id`, `seq_municipio_id`, `seq_parroquia_id`, `seq_hito_id`) + claves alternativas `UNIQUE` por nivel (`AK_municipio`, `AK_parroquia`, `AK_hito_turistico`). | Permite homónimos válidos entre jurisdicciones distintas (ej. Municipio Libertador en Distrito Capital y Mérida; Parroquia Catedral en DC y Bolívar) y simplifica todas las FKs del sistema. |
-| **Herencia `usuario` → subclases** | `visitante` (`cedula`, `pasaporte`), `guia` (`nro_rtn`, `cod_licencia`), `comercio` (`rif`) e `institucion` (`rif`) con claves naturales heterogéneas. | Especialización total y disjunta unificada con `id_usuario INT PRIMARY KEY REFERENCES usuario(id_usuario)` en las 4 subclases, conservando los identificadores de negocio como claves `UNIQUE` (`AK_*`). | Mantiene consistencia física de la herencia y simplifica auditoría, sesiones e integridad referencial. |
 | **Documento de `visitante`** | Dos atributos separados opcionales (`cedula` y `pasaporte`). | Par obligatorio `doc_tipo` (`'cedula' \| 'pasaporte'`) + `doc_numero` numérico, con `AK_visitante UNIQUE(doc_tipo, doc_numero)` y check `EXP_visitante_R_1`. | Elimina nulos mutuamente excluyentes y valida formato exacto según tipo de documento. |
 | **Relación `Opera_En` (`Guia`–`Municipio`)** | Relación N:M o atributo textual `zona_asignada`. | FK directa `guia.id_municipio_zona INT NOT NULL REFERENCES municipio(id_municipio)`. | Garantiza integridad referencial contra el catálogo oficial de municipios y evita texto libre inconsistente. |
 | **Atributo multivaluado `categoria` en `hito_turistico`** | Atributo multivaluado dentro de la entidad `Hito_turistico`. | Tabla normalizada `hito_categoria(id_hito, categoria)` + `CONSTRAINT TRIGGER DEFERRABLE` (`fn_verificar_categorias_hito()`). | Garantiza 1FN y exige entre 1 y 3 categorías válidas (`hito_turistico`, `hito_cultural`, `hito_natural`) en toda transacción. |
@@ -229,20 +225,3 @@ Para llevar el diagrama conceptual inicial (**ER - Turismo Grupo 7**) al esquema
 - **Seguridad lógica (DCL):** Roles de negocio (`rol_visitante`, `rol_guia`, `rol_comercio`, `rol_institucion`, `rol_admin_territorio`) bajo principio de menor privilegio (`REVOKE ALL ... FROM PUBLIC`, prohibiendo `UPDATE`/`DELETE` sobre bitácoras de auditoría).
 - **Índices y cursores explícitos:** Índices sobre columnas de filtro/geolocalización/búsqueda y uso combinado de consultas SQL optimizadas (`JOIN` / `EXISTS`) y cursores explícitos (`REFCURSOR` y `CURSOR FOR UPDATE`).
 
----
-
-## Seguridad (DCL), auditoría e integridad referencial
-
-- **Cero `ON DELETE CASCADE` / `ON UPDATE CASCADE`:** todas las eliminaciones validan dependencias activas por FK o triggers de negocio.
-- **Sin subconsultas anidadas en `SELECT` o `FROM` en el módulo base (`01_`):** consultas construidas con `JOIN`s directos y filtros en `WHERE`.
-- **Contraseñas protegidas:** longitud mínima de 8 caracteres validada por `DOM_usuario__contrasena` en BD y excluida de vistas públicas (`vw_perfil_usuarios`) y logs de auditoría.
-
----
-
-## Checklist de Pull Request (`develop` → `main`)
-
-- [x] Esquema unificado en `SQL-Base-de-Datos/` (`01_` a `04_`) libre de colisiones de tablas, secuencias, vistas o triggers entre módulos.
-- [x] Todos los scripts ejecutados desde cero en PostgreSQL 19 (`rutas_venezuela`, 29 tablas, datos semilla completos).
-- [x] `APP-BD` (`http://localhost:5173` / `:4000`) con los 3 módulos integrados, cabecera responsiva sin cortes de botones y validación RBAC verificada.
-- [x] `Reportes` (`http://localhost:5174` / `:4100`) con `REP-01` a `REP-04` operativos, filtros por ID, exportación CSV y PDF.
-- [x] Pruebas integrales E2E de BD, API y navegador aprobadas al 100% y base de datos limpia en estado semilla.
