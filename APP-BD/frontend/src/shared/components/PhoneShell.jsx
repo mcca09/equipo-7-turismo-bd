@@ -7,6 +7,15 @@ function getInitials(name = '') {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
+const TERRITORIO_TAB_IDS = new Set(['hitos', 'territorio', 'credenciales', 'profile']);
+const MOVILIDAD_TAB_IDS = new Set(['paradas', 'visor-ra', 'itinerarios']);
+
+function getTabGroupIndex(tabId) {
+  if (TERRITORIO_TAB_IDS.has(tabId)) return 0;
+  if (MOVILIDAD_TAB_IDS.has(tabId)) return 1;
+  return 2;
+}
+
 export default function PhoneShell({
   currentScreen,
   onNavigate,
@@ -31,29 +40,6 @@ export default function PhoneShell({
               <div className="brand-tagline">Turismo, territorio y pases digitales</div>
             </div>
           </button>
-
-          {bottomTabs.length > 0 && (
-            <nav className="desktop-nav" aria-label="Navegación principal">
-              {bottomTabs.map((tab) => {
-                const isActive =
-                  currentScreen === tab.id ||
-                  (tab.id === 'hitos' && currentScreen === 'hito-detalle') ||
-                  (tab.id === 'credenciales' && currentScreen === 'credencial-qr') ||
-                  (tab.id === 'profile' && (currentScreen === 'login' || currentScreen === 'register'));
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className={`desktop-nav-btn ${isActive ? 'active' : ''}`}
-                    onClick={() => onNavigate(tab.id)}
-                  >
-                    <NavIcon name={tab.icon} size={18} />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          )}
 
           <div className="topbar-actions">
             {onToggleWide && (
@@ -99,6 +85,35 @@ export default function PhoneShell({
             )}
           </div>
         </div>
+
+        {bottomTabs.length > 0 && (
+          <nav className="desktop-subnav" aria-label="Navegación principal">
+            <div className="desktop-subnav-inner">
+              {bottomTabs.map((tab, idx) => {
+                const prevTab = idx > 0 ? bottomTabs[idx - 1] : null;
+                const showDivider = prevTab && getTabGroupIndex(prevTab.id) !== getTabGroupIndex(tab.id);
+                const isActive =
+                  currentScreen === tab.id ||
+                  (tab.id === 'hitos' && currentScreen === 'hito-detalle') ||
+                  (tab.id === 'credenciales' && currentScreen === 'credencial-qr') ||
+                  (tab.id === 'profile' && (currentScreen === 'login' || currentScreen === 'register'));
+                return (
+                  <span key={tab.id} className="desktop-nav-item">
+                    {showDivider && <span className="desktop-nav-divider" aria-hidden="true" />}
+                    <button
+                      type="button"
+                      className={`desktop-nav-btn ${isActive ? 'active' : ''}`}
+                      onClick={() => onNavigate(tab.id)}
+                    >
+                      <NavIcon name={tab.icon} size={17} />
+                      <span>{tab.label}</span>
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </header>
 
       <main className="app-stage">

@@ -91,22 +91,55 @@ export async function createItinerario(payload) {
   const {
     cod_itinerario = null,
     id_visitante,
+    id_ruta = null,
     f_hora_inicio,
     f_hora_fin,
     estado_recorrido = 'En proceso',
     hitos = [],
   } = payload;
 
-  const codCreado = await withTransaction(async (client) => {
-    const insertSql = cod_itinerario
-      ? `INSERT INTO itinerario (cod_itinerario, id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido)
-         VALUES ($1, $2, $3, $4, $5) RETURNING cod_itinerario`
-      : `INSERT INTO itinerario (id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido)
-         VALUES ($1, $2, $3, $4) RETURNING cod_itinerario`;
+  let parsedIdRuta = null;
+  if (id_ruta !== undefined && id_ruta !== null && String(id_ruta).trim() !== '') {
+    const raw = String(id_ruta).trim();
+    if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > 2147483647) {
+      const err = new Error('El identificador de ruta asociado debe ser un entero positivo.');
+      err.statusCode = 400;
+      throw err;
+    }
+    parsedIdRuta = Number(raw);
+  }
 
-    const insertParams = cod_itinerario
-      ? [cod_itinerario, id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido]
-      : [id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido];
+  const codCreado = await withTransaction(async (client) => {
+    let hasIdRutaCol = false;
+    if (parsedIdRuta !== null) {
+      const colCheck = await client.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'itinerario' AND column_name = 'id_ruta'`
+      );
+      hasIdRutaCol = colCheck.rowCount > 0;
+    }
+
+    let insertSql;
+    let insertParams;
+    if (hasIdRutaCol) {
+      insertSql = cod_itinerario
+        ? `INSERT INTO itinerario (cod_itinerario, id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido, id_ruta)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING cod_itinerario`
+        : `INSERT INTO itinerario (id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido, id_ruta)
+           VALUES ($1, $2, $3, $4, $5) RETURNING cod_itinerario`;
+      insertParams = cod_itinerario
+        ? [cod_itinerario, id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido, parsedIdRuta]
+        : [id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido, parsedIdRuta];
+    } else {
+      insertSql = cod_itinerario
+        ? `INSERT INTO itinerario (cod_itinerario, id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido)
+           VALUES ($1, $2, $3, $4, $5) RETURNING cod_itinerario`
+        : `INSERT INTO itinerario (id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido)
+           VALUES ($1, $2, $3, $4) RETURNING cod_itinerario`;
+      insertParams = cod_itinerario
+        ? [cod_itinerario, id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido]
+        : [id_visitante, f_hora_inicio, f_hora_fin, estado_recorrido];
+    }
 
     const { rows } = await client.query(insertSql, insertParams);
     const codigo = rows[0].cod_itinerario;

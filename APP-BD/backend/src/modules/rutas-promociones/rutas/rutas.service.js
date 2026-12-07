@@ -146,6 +146,20 @@ export async function listarRutas(query) {
 }
 
 export async function obtenerRutaDetalle(idRuta) {
+  const hasRutaViaRes = await pool.query("SELECT to_regclass('public.ruta_via') AS rel");
+  const hasRutaVia = Boolean(hasRutaViaRes.rows[0]?.rel);
+  const incQuery = hasRutaVia
+    ? `SELECT DISTINCT vi.*
+       FROM vw_incidencias_detalle vi
+       WHERE vi.id_hito IN (SELECT drh.id_hito FROM detalle_ruta_hito drh WHERE drh.id_ruta = $1)
+          OR vi.nombre_via_afectada IN (SELECT rv.nombre_via FROM ruta_via rv WHERE rv.id_ruta = $1)
+       ORDER BY vi.f_deteccion DESC`
+    : `SELECT DISTINCT vi.*
+       FROM vw_incidencias_detalle vi
+       JOIN detalle_ruta_hito drh ON drh.id_hito = vi.id_hito
+       WHERE drh.id_ruta = $1
+       ORDER BY vi.f_deteccion DESC`;
+
   const [rutaRes, hitosRes, guiasRes, catsRes, evalRes, incRes] = await Promise.all([
     pool.query('SELECT * FROM vw_rutas_detalle WHERE id_ruta = $1', [idRuta]),
     pool.query(
@@ -173,14 +187,7 @@ export async function obtenerRutaDetalle(idRuta) {
        ORDER BY fecha_emision DESC`,
       [idRuta]
     ),
-    pool.query(
-      `SELECT DISTINCT vi.*
-       FROM vw_incidencias_detalle vi
-       JOIN detalle_ruta_hito drh ON drh.id_hito = vi.id_hito
-       WHERE drh.id_ruta = $1
-       ORDER BY vi.f_deteccion DESC`,
-      [idRuta]
-    ),
+    pool.query(incQuery, [idRuta]),
   ]);
 
   if (rutaRes.rows.length === 0) return null;
@@ -213,7 +220,11 @@ export async function recomendarRutas(query) {
 export async function crearRuta(payload, user) {
   const idMunicipioOrigen = requirePositiveInt(payload.id_municipio_origen, 'Municipio de origen');
   const nombreRuta = requireText(payload.nombre_ruta, 'Nombre de la ruta', 120);
-  const tipoRuta = user.tipo_usuario === 'Visitante' ? 'Dinámica' : requireText(payload.tipo_ruta || 'Fija', 'Tipo de ruta', 20);
+  const rawTipo = payload.tipo_ruta !== undefined && payload.tipo_ruta !== null ? String(payload.tipo_ruta).trim() : '';
+  if (user.tipo_usuario === 'Visitante' && rawTipo === 'Fija') {
+    throw createValidationError('Solo un Guía o una Institución pueden crear rutas fijas.', 403);
+  }
+  const tipoRuta = user.tipo_usuario === 'Visitante' ? 'Dinámica' : requireText(rawTipo || 'Fija', 'Tipo de ruta', 20);
   if (!TIPOS_RUTA.includes(tipoRuta)) {
     throw createValidationError('El tipo de ruta debe ser Fija o Dinámica.');
   }
@@ -312,6 +323,15 @@ export async function eliminarRuta(idRuta, user) {
   }
 
   await withTransaction(async (client) => {
+    const crossCheck = await client.query(
+      "SELECT to_regclass('public.ruta_via') AS rv, to_regclass('public.ruta_parada') AS rp"
+    );
+    if (crossCheck.rows[0]?.rv) {
+      await client.query('DELETE FROM ruta_via WHERE id_ruta = $1', [idRuta]);
+    }
+    if (crossCheck.rows[0]?.rp) {
+      await client.query('DELETE FROM ruta_parada WHERE id_ruta = $1', [idRuta]);
+    }
     await client.query('DELETE FROM ruta_guia WHERE id_ruta = $1', [idRuta]);
     await client.query('DELETE FROM detalle_ruta_hito WHERE id_ruta = $1', [idRuta]);
     await client.query('DELETE FROM ruta_categoria WHERE id_ruta = $1', [idRuta]);

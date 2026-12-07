@@ -298,8 +298,7 @@ export default function VisorRaPage() {
           <form onSubmit={handleCreateAnclaje} style={{ display: 'grid', gap: '10px' }}>
             <input
               className="form-input"
-              required
-              placeholder="ID Recurso 3D (ej: AR-3D-099)"
+              placeholder="ID Recurso 3D (opcional; automático si se deja vacío)"
               value={form.id_recurso_3d}
               onChange={(e) => setForm({ ...form, id_recurso_3d: e.target.value })}
             />
