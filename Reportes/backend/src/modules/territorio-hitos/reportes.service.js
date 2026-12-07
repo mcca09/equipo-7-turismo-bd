@@ -148,7 +148,7 @@ export async function consultarReporteUsuarios(query, { exportAll = false } = {}
   const idMunicipio = parseOptionalIntId(query.id_municipio, 'id_municipio');
   const idParroquia = parseOptionalIntId(query.id_parroquia, 'id_parroquia');
   const q = String(query.q || '').trim();
-  const mode = String(query.mode || 'cursor').toLowerCase() === 'function' ? 'function' : 'cursor';
+  const mode = String(query.mode || 'function').toLowerCase() === 'cursor' ? 'cursor' : 'function';
 
   const { page, limit, offset, sortBy, sortColumn, sortDir } = parsePagination(
     query,
@@ -325,7 +325,7 @@ export async function consultarReporteHitos(query, { exportAll = false } = {}) {
   const estadoOperativo = normalizeFilter(query.estado_operativo);
   const categoria = normalizeFilter(query.categoria);
   const q = String(query.q || '').trim();
-  const mode = String(query.mode || 'cursor').toLowerCase() === 'function' ? 'function' : 'cursor';
+  const mode = String(query.mode || 'function').toLowerCase() === 'cursor' ? 'cursor' : 'function';
 
   const { page, limit, offset, sortBy, sortColumn, sortDir } = parsePagination(
     query,

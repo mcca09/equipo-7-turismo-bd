@@ -1373,6 +1373,13 @@ CREATE INDEX idx_auditoria_tabla_fecha
 -- ============================================================================
 -- SECCIÓN 5: CURSORES EXPLÍCITOS / PUNTEROS PL/pgSQL (CURSOR y REFCURSOR)
 --            Autora: Mariana Alejandra Cabrera Cisneros
+-- Nota de diseño (eficiencia):
+--   * Las consultas web de reportes (REP-01 y REP-02) usan las funciones
+--     set-based fn_reporte_usuarios_por_parroquia y fn_reporte_estado_hitos
+--     por eficiencia en filtros, ordenamiento y paginación en SQL.
+--   * Se conservan aquí los cursores para procesamiento fila a fila con
+--     bloqueo transaccional (FOR UPDATE / WHERE CURRENT OF) y lectura por
+--     lotes mediante REFCURSOR en PL/pgSQL.
 -- ============================================================================
 
 -- 5.1. Cursor REFCURSOR para Reporte REP-01 (Usuarios por Parroquia filtrando por ID)

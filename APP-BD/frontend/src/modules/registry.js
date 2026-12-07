@@ -3,6 +3,10 @@ import {
   territorioHitosScreens,
 } from './territorio-hitos/index.js';
 import {
+  viasParadasRaBottomTabs,
+  viasParadasRaScreens,
+} from './vias-paradas-ra/index.js';
+import {
   rutasPromocionesBottomTabs,
   rutasPromocionesScreens,
 } from './rutas-promociones/index.js';
@@ -14,11 +18,12 @@ import {
 // ============================================================================
 export const ALL_SCREENS = [
   ...territorioHitosScreens,
-  // ...viasParadasRaScreens,    // <-- Módulo de José Flores
-  ...rutasPromocionesScreens,
+  ...viasParadasRaScreens,    // <-- Módulo de José Flores
+  ...rutasPromocionesScreens, // <-- Módulo de Kevin Monasterio
 ];
 
 export const BOTTOM_TABS = [
   ...territorioHitosBottomTabs,
+  ...viasParadasRaBottomTabs,
   ...rutasPromocionesBottomTabs,
 ];

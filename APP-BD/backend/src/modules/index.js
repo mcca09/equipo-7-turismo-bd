@@ -10,8 +10,8 @@ apiRouter.use('/territorio-hitos', territorioHitosModule);
 // ESPACIOS RESERVADOS PARA LOS DEMÁS INTEGRANTES DEL EQUIPO 7
 // (Ver CONTEXTO_COMPANEROS_EQUIPO_7.txt para conectar sin conflictos de merge)
 // ============================================================================
-// import viasParadasRaModule from './vias-paradas-ra/index.js';
-// apiRouter.use('/vias-paradas-ra', viasParadasRaModule);
+import viasParadasRaModule from './vias-paradas-ra/index.js';
+apiRouter.use('/vias-paradas-ra', viasParadasRaModule);
 //
 import rutasPromocionesModule from './rutas-promociones/index.js';
 apiRouter.use('/rutas-promociones', rutasPromocionesModule);
