@@ -186,13 +186,20 @@ Todas las cuentas de prueba creadas por `APP-BD/database/seed_datos_prueba.sql` 
 
 ## Modificaciones respecto al Modelo ER Inicial
 
-En comparación con el Modelo Entidad-Relación inicial, se aplicaron los siguientes ajustes en el diseño final:
+En comparación con el Modelo Entidad-Relación inicial, se aplicaron los siguientes ajustes organizados por integrante y módulo:
+
+### Módulo de Mariana Alejandra Cabrera Cisneros (`01_territorio_usuarios_hitos.sql`)
 
 | Cambio aplicado | En el ER Inicial | Implementación en PostgreSQL | Motivo del ajuste |
 |---|---|---|---|
 | **Corrección de cédula y pasaporte en `visitante`** | Dos atributos separados opcionales (`cedula` y `pasaporte`). | Par obligatorio `doc_tipo` (`'cedula' \| 'pasaporte'`) + `doc_numero` numérico, con `AK_visitante UNIQUE (doc_tipo, doc_numero)` y validación `EXP_visitante_R_1`. | Evita valores nulos mutuamente excluyentes y valida el formato exacto según el tipo de documento. |
 | **`credencial_digital` como entidad fuerte** | Modelada como entidad débil. | Entidad fuerte con clave primaria propia `cod_verificacion VARCHAR(40)` autogenerada mediante `seq_credencial_cod` (`RV-000001`), referenciando a `visitante`, `hito_turistico` y validadores opcionales (`comercio` / `guia`). | Dota a cada credencial de identidad propia única e independiente para su emisión, ciclo de vida y validación QR. |
 | **`hito_turistico` como entidad débil** | Entidad dependiente dentro de la jerarquía territorial. | Entidad dependiente de `parroquia` (`id_parroquia` obligatorio en `FK_hito_turistico_parroquia`), con unicidad por parroquia `AK_hito_turistico UNIQUE (id_parroquia, nombre_hito)` y clave subrogada `id_hito` (`seq_hito_id`) para sus FKs. | Refleja que su existencia e identidad territorial dependen directamente de la parroquia a la que pertenece. |
+
+### Módulo de Kevin Eduardo Monasterio Tovar (`03_rutas_promociones_incidencias.sql` y `04_relaciones_cruzadas_rutas.sql`)
+
+| Cambio aplicado | En el ER Inicial | Implementación en PostgreSQL | Motivo del ajuste |
+|---|---|---|---|
 | **Paso de `evaluacion`, `incidencia` y `experiencia_promocional` de débiles a fuertes** | Modeladas como entidades débiles dependientes de clave compuesta (ej. `evaluacion` dependía de `visitante`). | Cada una pasó a entidad fuerte con PK única propia por secuencia: `evaluacion.cod_resena` (`EV-000001`, con `id_visitante` como FK `NOT NULL`), `incidencia.nro_reporte` (`INC-000001`) y `experiencia_promocional.id_experiencia` (`seq_experiencia_id`). | Simplifica las referencias en reportes, auditoría y consultas directas sin arrastrar claves compuestas. |
 | **Nueva tabla `ruta_categoria` y triggers diferidos** | Solo `Hito_turistico` poseía atributo multivaluado de categorías. | Se incorporó el atributo multivaluado `categoria` a `Ruta`, normalizado en `ruta_categoria(id_ruta, categoria)` con triggers `DEFERRABLE` (`trg_ruta_validar_completitud`, `trg_ruta_categoria_minimo` → `fn_verificar_ruta_completa()`). | Garantiza 1FN y exige al menos una categoría asociada por cada ruta en toda transacción. |
 | **Nueva tabla `experiencia_hito` y triggers diferidos** | Faltaba conectar explícitamente promociones con los hitos incluidos. | Tabla asociativa `experiencia_hito(id_experiencia, id_hito)` (`PK_experiencia_hito`) con triggers `DEFERRABLE` (`trg_experiencia_min_hitos`, `trg_experiencia_hito_minimo` → `fn_verificar_experiencia_tiene_hitos()`). | Asegura participación obligatoria exigiendo mínimo 1 hito turístico asociado a cada experiencia promocional. |
