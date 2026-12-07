@@ -14,8 +14,6 @@ Integra el esquema relacional completo (**29 tablas**), la aplicación web móvi
 5. [Credenciales de prueba incluidas en el seed](#credenciales-de-prueba-incluidas-en-el-seed)
 6. [Arquitectura de aplicaciones y reportes](#arquitectura-de-aplicaciones-y-reportes)
 7. [Modificaciones respecto al Modelo ER Inicial](#modificaciones-respecto-al-modelo-er-inicial)
-8. [Seguridad (DCL), auditoría e integridad referencial](#seguridad-dcl-auditoría-e-integridad-referencial)
-9. [Checklist de Pull Request (`develop` → `main`)](#checklist-de-pull-request-develop--main)
 
 ---
 
@@ -188,40 +186,13 @@ Todas las cuentas de prueba creadas por `APP-BD/database/seed_datos_prueba.sql` 
 
 ## Modificaciones respecto al Modelo ER Inicial
 
-Se aplicaron los siguientes cambios derivados de las correcciones de la entrega 1:
+En comparación con el Modelo Entidad-Relación inicial, se aplicaron únicamente los siguientes 4 ajustes en el diseño final:
 
-### 1. Módulo Territorio, Usuarios, Hitos y Credenciales (`01_territorio_usuarios_hitos.sql`)
-
-| Elemento | En el ER Inicial | Implementación final en PostgreSQL | Justificación técnica |
+| Cambio aplicado | En el ER Inicial | Implementación en PostgreSQL | Motivo del ajuste |
 |---|---|---|---|
-| **Documento de `visitante`** | Dos atributos separados opcionales (`cedula` y `pasaporte`). | Par obligatorio `doc_tipo` (`'cedula' \| 'pasaporte'`) + `doc_numero` numérico, con `AK_visitante UNIQUE(doc_tipo, doc_numero)` y check `EXP_visitante_R_1`. | Elimina nulos mutuamente excluyentes y valida formato exacto según tipo de documento. |
-| **Relación `Opera_En` (`Guia`–`Municipio`)** | Relación N:M o atributo textual `zona_asignada`. | FK directa `guia.id_municipio_zona INT NOT NULL REFERENCES municipio(id_municipio)`. | Garantiza integridad referencial contra el catálogo oficial de municipios y evita texto libre inconsistente. |
-| **Atributo multivaluado `categoria` en `hito_turistico`** | Atributo multivaluado dentro de la entidad `Hito_turistico`. | Tabla normalizada `hito_categoria(id_hito, categoria)` + `CONSTRAINT TRIGGER DEFERRABLE` (`fn_verificar_categorias_hito()`). | Garantiza 1FN y exige entre 1 y 3 categorías válidas (`hito_turistico`, `hito_cultural`, `hito_natural`) en toda transacción. |
-| **Existencia mínima territorial (Regla 4.2.2)** | Cardinalidad `(1,N)` conceptual en el ER. | `CONSTRAINT TRIGGER DEFERRABLE` en `estado` (mínimo 1 municipio) y en `municipio` (mínimo 1 parroquia). | Bloquea inserciones incompletas o eliminaciones que dejen un estado sin municipio o un municipio sin parroquia. |
-| **Horario y acceso de `hito_turistico`** | Atributos simples `es_libre_acceso` y `horario_visita`. | Trigger `fn_validar_horario_hito()`: si `es_libre_acceso = TRUE` prohíbe definir horario; si es `FALSE` exige rango válido con apertura < cierre. | Impide configuraciones contradictorias en disponibilidad y emisión de credenciales. |
-| **`credencial_digital`** | Entidad débil con atributos básicos de acceso y validación. | Secuencia `seq_credencial_cod` (`RV-000001`), exclusividad mutua al canjear entre `id_comercio` e `id_guia` (Regla 4.2.28), verificación de hito `'Disponible'` y dentro de horario (Regla 4.2.27), inmutabilidad tras canje/cancelación, cursor de vencimiento y bloqueo de borrado de hitos con credenciales en estado `'emitido'`. | Cumple el ciclo de vida transaccional completo en la BD sin depender de validaciones solo en frontend. |
+| **Corrección de cédula y pasaporte en `visitante`** | Dos atributos separados opcionales (`cedula` y `pasaporte`). | Par obligatorio `doc_tipo` (`'cedula' \| 'pasaporte'`) + `doc_numero` numérico, con `AK_visitante UNIQUE (doc_tipo, doc_numero)` y validación `EXP_visitante_R_1`. | Evita valores nulos mutuamente excluyentes y valida el formato exacto según el tipo de documento. |
+| **`credencial_digital` como entidad fuerte** | Modelada como entidad débil. | Entidad fuerte con clave primaria propia `cod_verificacion VARCHAR(40)` autogenerada mediante `seq_credencial_cod` (`RV-000001`), referenciando a `visitante`, `hito_turistico` y validadores opcionales (`comercio` / `guia`). | Dota a cada credencial de identidad propia única e independiente para su emisión, ciclo de vida y validación QR. |
+| **`hito_turistico` como entidad débil** | Entidad dependiente dentro de la jerarquía territorial. | Entidad dependiente de `parroquia` (`id_parroquia` obligatorio en `FK_hito_turistico_parroquia`), con unicidad por parroquia `AK_hito_turistico UNIQUE (id_parroquia, nombre_hito)` y clave subrogada `id_hito` (`seq_hito_id`) para sus FKs. | Refleja que su existencia e identidad territorial dependen directamente de la parroquia a la que pertenece. |
+| **Relación `experiencia_hito`** | Relación entre `Experiencia_promocional` e `Hito_turistico` (`Desarrollada_en`). | Materializada como tabla asociativa `experiencia_hito(id_experiencia, id_hito)` (`PK_experiencia_hito`) con `CONSTRAINT TRIGGER` (`fn_verificar_experiencia_tiene_hitos()`) exigiendo al menos un hito por experiencia. | Formaliza la asociación N:M entre promociones y hitos turísticos garantizando que toda experiencia cubra al menos un hito. |
 
-### 2. Módulo Vías, Paradas, RA 3D e Itinerarios (`02_vias_paradas_ra_itinerario.sql`)
-
-| Elemento | En el ER Inicial | Implementación final en PostgreSQL | Justificación técnica |
-|---|---|---|---|
-| **Atributo `tridimensionalidad` en `via`** | Atributo compuesto/genérico en `Via`. | Desagregado en 3 booleanos atómicos: `tridim_desnivel`, `tridim_escalinata`, `tridim_puente`. | Cumple 1FN y permite filtrar accesibilidad real de las vías. |
-| **Atributos compuestos `Compra Pasaje` y `Vigilancia` en `parada_transporte`** | Grupos `Compra Pasaje` y `Vigilancia` sin descomponer en columnas. | Columnas booleanas explícitas (`pasaje_punto_venta`, `pasaje_taquilla_fisica`, `vig_punto_control`, `vig_presencia_permanente`), además de infraestructura (`tiene_techo`, `tiene_iluminacion`, `estacionamiento_vehiculos`, `resguardo_bicicletas`) y secuencia `seq_parada_cod` (`PT-000001`). | Permite consultas granulares y actualización controlada vía `sp_actualizar_parada`. |
-| **Referencias a `hito_turistico` en `hito_cercana_parada`, `anclaje_geoespacial` e `itinerario_visita_hito`** | Apuntaban a clave compuesta de 4 columnas territoriales/nombre. | Alineadas por FK directa hacia `hito_turistico(id_hito)` al unificar el esquema con `01_`. | Mantiene 100% compatibilidad entre módulos e impide desincronización si cambia el nombre de un hito. |
-| **`anclaje_geoespacial`** | Entidad débil ligada a `Hito_turistico`. | `PRIMARY KEY (id_recurso_3d, id_hito)` + `UNIQUE (id_recurso_3d)`, autogeneración `AR-000001` (`seq_anclaje_id`), validaciones de orientación/radio/escala (Regla 4.4.5) y motor de proximidad 3D (`fn_obtener_anclajes_ra` / `fn_cursor_anclajes_ra`). | Soporta tanto IDs manuales como autogenerados y búsquedas rápidas por código 3D o proximidad. |
-| **`itinerario` e `itinerario_visita_hito`** | Entidad débil con rango horario y estado. | `PRIMARY KEY (cod_itinerario, id_visitante)` (`IT-000001`), check `f_hora_fin > f_hora_inicio` (Regla 4.4.4), bloqueo de reapertura de itinerarios `'Cancelado'` y procedimiento `CURSOR ... FOR UPDATE` para cancelar itinerarios vencidos. | Garantiza trazabilidad del recorrido del visitante y cierre automático de sesiones expiradas. |
-
-### 3. Módulo Rutas, Promociones, Incidencias y Relaciones Cruzadas (`03_` y `04_`)
-
-| Elemento | En el ER Inicial | Implementación final en PostgreSQL | Justificación técnica |
-|---|---|---|---|
-| **`ruta` y atributo multivaluado `categoria`** | `nombre_ruta` como identificador y atributo `categoria`. | `id_ruta INT PRIMARY KEY` (`seq_ruta_id`), `AK_ruta UNIQUE(id_municipio_origen, nombre_ruta)`, tabla `ruta_categoria(id_ruta, categoria)`, `detalle_ruta_hito` con continuidad `1..N` verificada por trigger (Regla 4.3.11) y `ruta_guia`. | Permite rutas con mismo nombre en municipios distintos, normaliza categorías (1FN) y valida continuidad de paradas. |
-| **`experiencia_promocional` y `experiencia_hito`** | Entidad ligada a `Ruta`, `Comercio`/`Guia` y `Hito_turistico` (`Desarrollada_en`). | PK `id_experiencia` (`seq_experiencia_id`) + `AK_experiencia_promocional UNIQUE(titulo, f_activacion)`, columna nueva `estado` (`'vigente'`, `'vencida'`, `'cancelada'`), XOR/cobertura de creador (`id_comercio IS NOT NULL OR id_guia IS NOT NULL`) y tabla `experiencia_hito` obligatoria por `CONSTRAINT TRIGGER`. | Habilita expiración automática vía cursor `sp_vencer_promociones_con_cursor`, control estricto de cupos y cobertura exacta de hitos. |
-| **`evaluacion` e `incidencia` (relaciones exclusivas XOR)** | Múltiples aristas opcionales (`Evalua_hito`/`Evalua_ruta` y `Afecta_Hito`/`Afecta_Via`). | Checks exclusivos `EXP_evaluacion_R_1` (solo hito **o** solo ruta) + exigencia de recorrido verificado (Regla 4.3.4); y `EXP_incidencia_R_2` (solo hito **o** solo vía) + máquina de estados `preliminar -> activo -> resuelto` (`EXP_incidencia_R_3`). | Evita registros huérfanos o ambiguos que apunten a ambos objetivos a la vez. |
-| **Relaciones cruzadas `Transcurre`, `Afecta_Via` y `Corresponde_Ruta` (`04_relaciones_cruzadas_rutas.sql`)** | Modeladas directamente entre entidades en el ER único. | Implementadas en script puente `04_` tras cargar `02_` y `03_`: tablas `ruta_via` y `ruta_parada`, `FK_incidencia_via` (`incidencia.nombre_via_afectada -> via`), columna/FK `itinerario.id_ruta -> ruta` (Regla 4.4.2), trigger `trg_incidencia_bloquear_parada` (Regla 4.4.1) y `vw_reporte_rutas_incidencias` unificada con `ruta_via`. | Respeta la independencia modular en `01_`–`03_` y activa la integración cruzada completa al correr `04_`. |
-
-### 4. Adiciones transversales no presentes en el ER conceptual
-- **Auditoría en `JSONB`:** Se incorporaron `auditoria_territorio_hitos` (en `01_`, auditando sus 11 tablas) y `auditoria_rutas_promociones` (en `03_`, auditando rutas, promociones, evaluaciones e incidencias) usando `BIGINT` y excluyendo explícitamente `contrasena` en los registros de `usuario`.
-- **Seguridad lógica (DCL):** Roles de negocio (`rol_visitante`, `rol_guia`, `rol_comercio`, `rol_institucion`, `rol_admin_territorio`) bajo principio de menor privilegio (`REVOKE ALL ... FROM PUBLIC`, prohibiendo `UPDATE`/`DELETE` sobre bitácoras de auditoría).
-- **Índices y cursores explícitos:** Índices sobre columnas de filtro/geolocalización/búsqueda y uso combinado de consultas SQL optimizadas (`JOIN` / `EXISTS`) y cursores explícitos (`REFCURSOR` y `CURSOR FOR UPDATE`).
 
