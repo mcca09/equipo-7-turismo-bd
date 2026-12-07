@@ -13,7 +13,7 @@ apiRouter.use('/territorio-hitos', territorioHitosModule);
 import viasParadasRaModule from './vias-paradas-ra/index.js';
 apiRouter.use('/vias-paradas-ra', viasParadasRaModule);
 //
-// import rutasPromocionesModule from './rutas-promociones/index.js';
-// apiRouter.use('/rutas-promociones', rutasPromocionesModule);
+import rutasPromocionesModule from './rutas-promociones/index.js';
+apiRouter.use('/rutas-promociones', rutasPromocionesModule);
 
 export default apiRouter;

@@ -6,6 +6,10 @@ import {
   viasParadasRaBottomTabs,
   viasParadasRaScreens,
 } from './vias-paradas-ra/index.js';
+import {
+  rutasPromocionesBottomTabs,
+  rutasPromocionesScreens,
+} from './rutas-promociones/index.js';
 
 // ============================================================================
 // REGISTRO CENTRAL DE PANTALLAS POR INTEGRANTE (EQUIPO 7)
@@ -15,10 +19,11 @@ import {
 export const ALL_SCREENS = [
   ...territorioHitosScreens,
   ...viasParadasRaScreens,    // <-- Módulo de José Flores
-  // ...rutasPromocionesScreens, // <-- Módulo de Kevin Monasterio
+  ...rutasPromocionesScreens, // <-- Módulo de Kevin Monasterio
 ];
 
 export const BOTTOM_TABS = [
   ...territorioHitosBottomTabs,
   ...viasParadasRaBottomTabs,
+  ...rutasPromocionesBottomTabs,
 ];
