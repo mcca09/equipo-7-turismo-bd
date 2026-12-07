@@ -2,6 +2,10 @@ import {
   territorioHitosBottomTabs,
   territorioHitosScreens,
 } from './territorio-hitos/index.js';
+import {
+  rutasPromocionesBottomTabs,
+  rutasPromocionesScreens,
+} from './rutas-promociones/index.js';
 
 // ============================================================================
 // REGISTRO CENTRAL DE PANTALLAS POR INTEGRANTE (EQUIPO 7)
@@ -11,9 +15,10 @@ import {
 export const ALL_SCREENS = [
   ...territorioHitosScreens,
   // ...viasParadasRaScreens,    // <-- Módulo de José Flores
-  // ...rutasPromocionesScreens, // <-- Módulo de Kevin Monasterio
+  ...rutasPromocionesScreens,
 ];
 
 export const BOTTOM_TABS = [
   ...territorioHitosBottomTabs,
+  ...rutasPromocionesBottomTabs,
 ];
