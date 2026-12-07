@@ -1,0 +1,432 @@
+.app-shell {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-page);
+  overflow-x: hidden;
+}
+
+.app-shell.mobile-preview {
+  background: radial-gradient(circle at top, #e7efe9 0%, #dce7e0 55%, #d3e0d8 100%);
+}
+
+/* Barra superior amigable */
+.topbar {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border-200);
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  box-shadow: 0 1px 6px rgba(19, 36, 26, 0.04);
+}
+
+.topbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 9px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand-btn {
+  background: none;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--green-900);
+  text-align: left;
+  padding: 2px 0;
+  flex-shrink: 0;
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--green-800), var(--green-600));
+  color: var(--white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(27, 80, 57, 0.2);
+}
+
+.brand-name {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--text-900);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.brand-tagline {
+  font-size: 11.5px;
+  color: var(--text-500);
+  font-weight: 500;
+}
+
+.desktop-subnav {
+  background: rgba(243, 249, 245, 0.72);
+  border-top: 1px solid var(--border-100);
+}
+
+.desktop-subnav-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 6px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.desktop-nav-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.desktop-nav-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-200);
+  margin: 0 5px;
+  flex-shrink: 0;
+}
+
+.desktop-nav-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-700);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.desktop-nav-btn:hover {
+  background: var(--white);
+  border-color: var(--border-200);
+  color: var(--green-800);
+}
+
+.desktop-nav-btn.active {
+  background: var(--green-100);
+  border-color: rgba(27, 80, 57, 0.18);
+  color: var(--green-900);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(19, 36, 26, 0.06);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.layout-toggle-btn {
+  background: var(--bg-page);
+  border: 1px solid var(--border-200);
+  color: var(--text-700);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.layout-toggle-btn:hover {
+  background: var(--green-50);
+  border-color: var(--green-700);
+  color: var(--green-800);
+}
+
+.user-chip {
+  background: var(--green-50);
+  border: 1px solid var(--border-200);
+  color: var(--green-900);
+  border-radius: 99px;
+  padding: 5px 12px 5px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.user-chip:hover {
+  background: var(--green-100);
+}
+
+.user-avatar-sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--green-800);
+  color: var(--white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* Contenedor principal fluido o marco de celular centrado */
+.app-stage {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.app-shell.mobile-preview .app-stage {
+  padding: 18px 14px 26px;
+  align-items: flex-start;
+}
+
+.app-container {
+  width: 100%;
+  max-width: 1200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: calc(100vh - 96px);
+}
+
+.app-shell.mobile-preview .app-container {
+  flex: 0 0 auto;
+  width: min(412px, 100%);
+  max-width: 412px;
+  height: min(820px, calc(100vh - 96px));
+  min-height: 540px;
+  max-height: calc(100vh - 96px);
+  background: var(--bg-page);
+  border-radius: 36px;
+  border: 8px solid #1b2c23;
+  box-shadow: 0 24px 56px rgba(15, 34, 24, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.5);
+  overflow: hidden;
+  position: relative;
+}
+
+.phone-earpiece {
+  height: 18px;
+  background: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border-100);
+}
+
+.phone-earpiece::after {
+  content: '';
+  width: 56px;
+  height: 5px;
+  border-radius: 99px;
+  background: #dce5df;
+}
+
+.phone-home-pill {
+  height: 16px;
+  background: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.phone-home-pill::after {
+  content: '';
+  width: 108px;
+  height: 4px;
+  border-radius: 99px;
+  background: #c8d5cd;
+}
+
+.screen-viewport {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 14px;
+}
+
+/* Menú de navegación inferior */
+.mobile-bottom-nav {
+  background: var(--white);
+  border-top: 1px solid var(--border-200);
+  display: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 7px 6px calc(7px + env(safe-area-inset-bottom, 0px));
+  flex-shrink: 0;
+  position: sticky;
+  bottom: 0;
+  z-index: 800;
+}
+
+.app-shell.mobile-preview .mobile-bottom-nav {
+  display: grid;
+  position: relative;
+}
+
+.app-shell.mobile-preview .desktop-subnav {
+  display: none;
+}
+
+.app-shell.mobile-preview .nav-tab-label {
+  font-size: 12px;
+}
+
+.nav-tab {
+  min-width: 0;
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 2px;
+  color: var(--text-500);
+  font-size: 12.5px;
+  line-height: 1.15;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.nav-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+}
+
+.nav-tab-label {
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.nav-tab:hover {
+  color: var(--green-700);
+}
+
+.nav-tab.active {
+  color: var(--green-800);
+  background: var(--green-50);
+  font-weight: 700;
+}
+
+/* Pantallas realmente pequeñas (celulares físicos): ocupa 100% sin marco exterior */
+@media (max-width: 640px) {
+  .app-shell.mobile-preview .app-stage {
+    padding: 0;
+  }
+
+  .app-shell.mobile-preview .app-container {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: calc(100vh - 55px);
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .phone-earpiece,
+  .phone-home-pill {
+    display: none;
+  }
+
+  .desktop-subnav,
+  .layout-toggle-btn {
+    display: none;
+  }
+
+  .mobile-bottom-nav {
+    display: grid;
+    position: sticky;
+  }
+
+  .topbar-inner {
+    padding: 9px 12px;
+  }
+
+  .brand-tagline {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .desktop-subnav,
+  .layout-toggle-btn {
+    display: none;
+  }
+
+  .mobile-bottom-nav {
+    display: grid;
+  }
+}
+
+@media (max-width: 380px) {
+  .nav-tab-label {
+    font-size: 11px;
+  }
+}
+
+@media print {
+  .topbar,
+  .mobile-bottom-nav,
+  .phone-earpiece,
+  .phone-home-pill,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-shell.mobile-preview,
+  .app-container {
+    background: #fff !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+}
