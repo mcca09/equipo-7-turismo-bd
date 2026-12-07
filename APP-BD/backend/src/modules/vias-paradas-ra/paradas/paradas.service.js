@@ -1,5 +1,6 @@
 import { pool } from '../../../config/db.js';
 import { buildPaginatedResponse, parsePagination } from '../../../utils/queryHelpers.js';
+import { resolveHitoId } from '../utils.js';
 
 const ALLOWED_SORT = {
   cod_terminal: 'cod_terminal',
@@ -178,10 +179,24 @@ export async function updateParada(codTerminal, payload) {
       payload.adecuacion_discapacidad ?? actual.adecuacion_discapacidad,
       payload.tiene_techo ?? actual.tiene_techo,
       payload.tiene_iluminacion ?? actual.tiene_iluminacion,
-      payload.vig_punto_control ?? actual.vig_punto_control,
-      payload.vig_presencia_permanente ?? actual.vig_presencia_permanente,
+      payload.estacionamiento_vehiculos ?? actual.estacionamiento_vehiculos,
+      payload.resguardo_bicicletas ?? actual.resguardo_bicicletas,
     ]
   );
+
+  if (payload.vig_punto_control !== undefined || payload.vig_presencia_permanente !== undefined) {
+    await pool.query(
+      `UPDATE parada_transporte
+       SET vig_punto_control = $2,
+           vig_presencia_permanente = $3
+       WHERE cod_terminal = $1`,
+      [
+        codTerminal,
+        payload.vig_punto_control ?? actual.vig_punto_control,
+        payload.vig_presencia_permanente ?? actual.vig_presencia_permanente,
+      ]
+    );
+  }
 
   return getParadaByCodigo(codTerminal);
 }
@@ -214,38 +229,29 @@ export async function listHitosCercanos(query) {
 }
 
 export async function asociarHitoAParada(codTerminal, payload) {
-  const {
-    nombre_estado,
-    nombre_municipio,
-    nombre_parroquia,
-    nombre_hito,
-    distancia_metros,
-  } = payload;
+  const idHito = await resolveHitoId(pool, payload);
+  const { distancia_metros } = payload;
 
   const { rows } = await pool.query(
     `INSERT INTO hito_cercana_parada (
-      nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-      cod_terminal, distancia_metros
-    ) VALUES ($1, $2, $3, $4, $5, $6)
+      id_hito, cod_terminal, distancia_metros
+    ) VALUES ($1, $2, $3)
     RETURNING *`,
-    [nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, codTerminal, distancia_metros]
+    [idHito, codTerminal, distancia_metros ?? null]
   );
 
   return rows[0];
 }
 
 export async function desasociarHitoDeParada(codTerminal, payload) {
-  const { nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito } = payload;
+  const idHito = await resolveHitoId(pool, payload);
 
   const { rows } = await pool.query(
     `DELETE FROM hito_cercana_parada
      WHERE cod_terminal = $1
-       AND nombre_estado = $2
-       AND nombre_municipio = $3
-       AND nombre_parroquia = $4
-       AND nombre_hito = $5
+       AND id_hito = $2
      RETURNING *`,
-    [codTerminal, nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito]
+    [codTerminal, idHito]
   );
 
   if (!rows.length) {

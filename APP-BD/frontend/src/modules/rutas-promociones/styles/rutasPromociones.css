@@ -1,10 +1,19 @@
-.app-shell.mobile-preview .mobile-bottom-nav {
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  padding: 6px 4px;
+.app-shell.mobile-preview .mobile-bottom-nav:has(> :nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px 2px;
+  padding: 6px;
 }
 
-.app-shell.mobile-preview .nav-tab-label {
-  font-size: 10.5px;
+.app-shell.mobile-preview .mobile-bottom-nav:has(> :nth-child(5)) .nav-tab {
+  padding: 5px 2px;
+  gap: 2px;
+}
+
+.app-shell.mobile-preview .mobile-bottom-nav:has(> :nth-child(5)) .nav-tab-label {
+  font-size: 10px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rp-badge-row {

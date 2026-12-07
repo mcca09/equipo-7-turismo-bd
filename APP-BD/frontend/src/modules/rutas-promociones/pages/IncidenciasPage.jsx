@@ -418,7 +418,19 @@ export default function IncidenciasPage({ notify }) {
               <div className="form-row-2">
                 <div>
                   <label className="form-label">Nombre de la Vía</label>
-                  <input className="form-input" value={reportForm.nombre_via_afectada} onChange={(e) => setReportForm((p) => ({ ...p, nombre_via_afectada: e.target.value }))} placeholder="Ej. Av. Independencia" required />
+                  <input
+                    className="form-input"
+                    list="rp-vias-list"
+                    value={reportForm.nombre_via_afectada}
+                    onChange={(e) => setReportForm((p) => ({ ...p, nombre_via_afectada: e.target.value }))}
+                    placeholder="Ej. Av. Bolívar (Caracas)"
+                    required
+                  />
+                  <datalist id="rp-vias-list">
+                    {(catalogos.vias || []).map((v) => (
+                      <option key={v.nombre_via} value={v.nombre_via} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="form-label">Tramo Específico</label>

@@ -92,16 +92,13 @@ CREATE TABLE parada_transporte (
 
 -- 1.3. Interrelación N:M: HITO_CERCANA_PARADA (Asociación Hito-Parada)
 CREATE TABLE hito_cercana_parada (
-    nombre_estado    VARCHAR(80)   NOT NULL,
-    nombre_municipio VARCHAR(80)   NOT NULL,
-    nombre_parroquia VARCHAR(80)   NOT NULL,
-    nombre_hito      VARCHAR(120)  NOT NULL,
+    id_hito          INT           NOT NULL,
     cod_terminal     VARCHAR(40)   NOT NULL,
     distancia_metros NUMERIC(8, 2) CONSTRAINT chk_hito_parada_distancia
                                    CHECK (distancia_metros IS NULL OR distancia_metros >= 0),
-    PRIMARY KEY (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, cod_terminal),
-    FOREIGN KEY (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
-        REFERENCES hito_turistico(nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito),
+    PRIMARY KEY (id_hito, cod_terminal),
+    FOREIGN KEY (id_hito)
+        REFERENCES hito_turistico(id_hito),
     FOREIGN KEY (cod_terminal)
         REFERENCES parada_transporte(cod_terminal)
 );
@@ -110,10 +107,7 @@ CREATE TABLE hito_cercana_parada (
 CREATE TABLE anclaje_geoespacial (
     id_recurso_3d        VARCHAR(40)    NOT NULL
                          DEFAULT ('AR-' || LPAD(nextval('seq_anclaje_id')::TEXT, 6, '0')),
-    nombre_estado        VARCHAR(80)    NOT NULL,
-    nombre_municipio     VARCHAR(80)    NOT NULL,
-    nombre_parroquia     VARCHAR(80)    NOT NULL,
-    nombre_hito          VARCHAR(120)   NOT NULL,
+    id_hito              INT            NOT NULL,
     latitud              NUMERIC(10, 7) NOT NULL
                          CONSTRAINT chk_anclaje_latitud
                          CHECK (latitud BETWEEN -90 AND 90),
@@ -136,9 +130,10 @@ CREATE TABLE anclaje_geoespacial (
     escala_visualizacion NUMERIC(6, 2)  NOT NULL
                          CONSTRAINT chk_anclaje_escala_visualizacion
                          CHECK (escala_visualizacion > 0),
-    PRIMARY KEY (id_recurso_3d, nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito),
-    FOREIGN KEY (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
-        REFERENCES hito_turistico(nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
+    PRIMARY KEY (id_recurso_3d, id_hito),
+    UNIQUE (id_recurso_3d),
+    FOREIGN KEY (id_hito)
+        REFERENCES hito_turistico(id_hito)
 );
 
 -- 1.5. Entidad Débil: ITINERARIO (Regla 4.4.4)
@@ -159,25 +154,19 @@ CREATE TABLE itinerario (
 
 -- 1.6. Interrelación N:M: ITINERARIO_VISITA_HITO (Registro de Hitos en Itinerario)
 CREATE TABLE itinerario_visita_hito (
-    cod_itinerario      VARCHAR(40)  NOT NULL,
-    id_visitante        INT          NOT NULL,
-    nombre_estado       VARCHAR(80)  NOT NULL,
-    nombre_municipio    VARCHAR(80)  NOT NULL,
-    nombre_parroquia    VARCHAR(80)  NOT NULL,
-    nombre_hito         VARCHAR(120) NOT NULL,
-    orden_visita        INT          NOT NULL
+    cod_itinerario      VARCHAR(40) NOT NULL,
+    id_visitante        INT         NOT NULL,
+    id_hito             INT         NOT NULL,
+    orden_visita        INT         NOT NULL
                         CONSTRAINT chk_itin_visita_orden
                         CHECK (orden_visita >= 1),
-    fecha_hora_registro TIMESTAMP    NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (
-        cod_itinerario, id_visitante,
-        nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito
-    ),
+    fecha_hora_registro TIMESTAMP   NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (cod_itinerario, id_visitante, id_hito),
     UNIQUE (cod_itinerario, id_visitante, orden_visita),
     FOREIGN KEY (cod_itinerario, id_visitante)
         REFERENCES itinerario(cod_itinerario, id_visitante),
-    FOREIGN KEY (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
-        REFERENCES hito_turistico(nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
+    FOREIGN KEY (id_hito)
+        REFERENCES hito_turistico(id_hito)
 );
 
 -- ============================================================================
@@ -243,19 +232,18 @@ CREATE OR REPLACE FUNCTION fn_validar_hito_en_itinerario()
 RETURNS TRIGGER AS $$
 DECLARE
     v_estado_hito VARCHAR(35);
+    v_nombre_hito VARCHAR(120);
     v_estado_itin VARCHAR(20);
 BEGIN
-    SELECT estado_operativo INTO v_estado_hito
+    SELECT estado_operativo, nombre_hito
+    INTO v_estado_hito, v_nombre_hito
     FROM hito_turistico
-    WHERE nombre_estado    = NEW.nombre_estado
-      AND nombre_municipio = NEW.nombre_municipio
-      AND nombre_parroquia = NEW.nombre_parroquia
-      AND nombre_hito      = NEW.nombre_hito;
+    WHERE id_hito = NEW.id_hito;
 
     IF v_estado_hito = 'Cerrado permanentemente' THEN
         RAISE EXCEPTION
             'No se puede agregar el hito "%" al itinerario porque está Cerrado permanentemente.',
-            NEW.nombre_hito;
+            v_nombre_hito;
     END IF;
 
     SELECT estado_recorrido INTO v_estado_itin
@@ -326,10 +314,10 @@ BEGIN
     RETURN QUERY
     SELECT
         a.id_recurso_3d,
-        a.nombre_estado,
-        a.nombre_municipio,
-        a.nombre_parroquia,
-        a.nombre_hito,
+        e.nombre_estado,
+        m.nombre_municipio,
+        p.nombre_parroquia,
+        h.nombre_hito,
         h.estado_operativo,
         h.descripcion,
         a.latitud,
@@ -345,11 +333,10 @@ BEGIN
             a.latitud, a.longitud, a.altitud
         ) AS distancia_3d_metros
     FROM anclaje_geoespacial a
-    JOIN hito_turistico h
-      ON h.nombre_estado    = a.nombre_estado
-     AND h.nombre_municipio = a.nombre_municipio
-     AND h.nombre_parroquia = a.nombre_parroquia
-     AND h.nombre_hito      = a.nombre_hito
+    JOIN hito_turistico h ON h.id_hito = a.id_hito
+    JOIN parroquia p      ON p.id_parroquia = h.id_parroquia
+    JOIN municipio m      ON m.id_municipio = p.id_municipio
+    JOIN estado e         ON e.id_estado = m.id_estado
     WHERE h.estado_operativo <> 'Cerrado permanentemente'
       AND fn_calcular_distancia_3d_metros(
               p_latitud, p_longitud, p_altitud,
@@ -490,13 +477,10 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_agregar_hito_a_itinerario(
-    p_cod_itinerario   VARCHAR(40),
-    p_id_visitante     INT,
-    p_nombre_estado    VARCHAR(80),
-    p_nombre_municipio VARCHAR(80),
-    p_nombre_parroquia VARCHAR(80),
-    p_nombre_hito      VARCHAR(120),
-    p_orden_visita     INT DEFAULT NULL
+    p_cod_itinerario VARCHAR(40),
+    p_id_visitante   INT,
+    p_id_hito        INT,
+    p_orden_visita   INT DEFAULT NULL
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_orden INT;
@@ -512,13 +496,9 @@ BEGIN
     END IF;
 
     INSERT INTO itinerario_visita_hito (
-        cod_itinerario, id_visitante,
-        nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-        orden_visita
+        cod_itinerario, id_visitante, id_hito, orden_visita
     ) VALUES (
-        p_cod_itinerario, p_id_visitante,
-        p_nombre_estado, p_nombre_municipio, p_nombre_parroquia, p_nombre_hito,
-        v_orden
+        p_cod_itinerario, p_id_visitante, p_id_hito, v_orden
     );
 END;
 $$;
@@ -567,10 +547,11 @@ JOIN via v ON v.nombre_via = p.nombre_via;
 -- 3.2. Vista de Asociación Hitos Turísticos y Paradas Cercanas
 CREATE OR REPLACE VIEW vw_hitos_paradas_cercanas AS
 SELECT
-    hcp.nombre_estado,
-    hcp.nombre_municipio,
-    hcp.nombre_parroquia,
-    hcp.nombre_hito,
+    hcp.id_hito,
+    e.nombre_estado,
+    m.nombre_municipio,
+    pa.nombre_parroquia,
+    h.nombre_hito,
     h.estado_operativo AS hito_estado_operativo,
     hcp.cod_terminal,
     p.nombre           AS nombre_parada,
@@ -580,11 +561,10 @@ SELECT
     p.nombre_via,
     hcp.distancia_metros
 FROM hito_cercana_parada hcp
-JOIN hito_turistico h
-  ON h.nombre_estado    = hcp.nombre_estado
- AND h.nombre_municipio = hcp.nombre_municipio
- AND h.nombre_parroquia = hcp.nombre_parroquia
- AND h.nombre_hito      = hcp.nombre_hito
+JOIN hito_turistico h ON h.id_hito = hcp.id_hito
+JOIN parroquia pa     ON pa.id_parroquia = h.id_parroquia
+JOIN municipio m      ON m.id_municipio = pa.id_municipio
+JOIN estado e         ON e.id_estado = m.id_estado
 JOIN parada_transporte p
   ON p.cod_terminal = hcp.cod_terminal;
 
@@ -592,10 +572,11 @@ JOIN parada_transporte p
 CREATE OR REPLACE VIEW vw_anclajes_geoespaciales_detalle AS
 SELECT
     a.id_recurso_3d,
-    a.nombre_estado,
-    a.nombre_municipio,
-    a.nombre_parroquia,
-    a.nombre_hito,
+    a.id_hito,
+    e.nombre_estado,
+    m.nombre_municipio,
+    pa.nombre_parroquia,
+    h.nombre_hito,
     h.estado_operativo AS hito_estado_operativo,
     h.es_libre_acceso,
     a.latitud,
@@ -607,11 +588,10 @@ SELECT
     a.radio_activacion,
     a.escala_visualizacion
 FROM anclaje_geoespacial a
-JOIN hito_turistico h
-  ON h.nombre_estado    = a.nombre_estado
- AND h.nombre_municipio = a.nombre_municipio
- AND h.nombre_parroquia = a.nombre_parroquia
- AND h.nombre_hito      = a.nombre_hito;
+JOIN hito_turistico h ON h.id_hito = a.id_hito
+JOIN parroquia pa     ON pa.id_parroquia = h.id_parroquia
+JOIN municipio m      ON m.id_municipio = pa.id_municipio
+JOIN estado e         ON e.id_estado = m.id_estado;
 
 -- 3.4. Vista Detallada de Itinerarios y Secuencia de Hitos Visitados
 CREATE OR REPLACE VIEW vw_itinerarios_visitante_detalle AS
@@ -619,14 +599,14 @@ SELECT
     i.cod_itinerario,
     i.id_visitante,
     v.nombres || ' ' || v.apellidos    AS visitante_nombre,
-    COALESCE(v.cedula, v.pasaporte)    AS visitante_documento,
+    v.doc_tipo || ': ' || v.doc_numero AS visitante_documento,
     i.f_hora_inicio,
     i.f_hora_fin,
     i.estado_recorrido,
-    COUNT(ivh.nombre_hito)             AS total_hitos_visitados,
+    COUNT(ivh.id_hito)                 AS total_hitos_visitados,
     COALESCE(
         STRING_AGG(
-            ivh.orden_visita || '. ' || ivh.nombre_hito,
+            ivh.orden_visita || '. ' || h.nombre_hito,
             ' -> ' ORDER BY ivh.orden_visita
         ),
         'Sin hitos registrados'
@@ -637,13 +617,15 @@ JOIN visitante v
 LEFT JOIN itinerario_visita_hito ivh
   ON ivh.cod_itinerario = i.cod_itinerario
  AND ivh.id_visitante   = i.id_visitante
+LEFT JOIN hito_turistico h
+  ON h.id_hito = ivh.id_hito
 GROUP BY
     i.cod_itinerario,
     i.id_visitante,
     v.nombres,
     v.apellidos,
-    v.cedula,
-    v.pasaporte,
+    v.doc_tipo,
+    v.doc_numero,
     i.f_hora_inicio,
     i.f_hora_fin,
     i.estado_recorrido;
@@ -668,7 +650,7 @@ CREATE INDEX idx_hito_cercana_parada_terminal
     ON hito_cercana_parada (cod_terminal);
 
 CREATE INDEX idx_anclaje_hito
-    ON anclaje_geoespacial (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito);
+    ON anclaje_geoespacial (id_hito);
 
 CREATE INDEX idx_anclaje_coordenadas
     ON anclaje_geoespacial (latitud, longitud, altitud);
@@ -680,7 +662,7 @@ CREATE INDEX idx_itinerario_fechas
     ON itinerario (f_hora_inicio, f_hora_fin);
 
 CREATE INDEX idx_itinerario_visita_hito_hito
-    ON itinerario_visita_hito (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito);
+    ON itinerario_visita_hito (id_hito);
 
 -- ============================================================================
 -- SECCIÓN 5: CURSORES EXPLÍCITOS / PUNTEROS PL/pgSQL (CURSOR y REFCURSOR)
@@ -766,3 +748,52 @@ BEGIN
     CLOSE cur_vencidos;
 END;
 $$;
+
+-- ============================================================================
+-- SECCIÓN 6: SEGURIDAD LÓGICA (PERMISOS SOBRE TABLAS, VISTAS Y SECUENCIAS)
+-- ============================================================================
+
+REVOKE ALL ON
+    via, parada_transporte, hito_cercana_parada,
+    anclaje_geoespacial, itinerario, itinerario_visita_hito
+FROM PUBLIC;
+
+GRANT SELECT ON
+    via, parada_transporte, hito_cercana_parada,
+    anclaje_geoespacial, itinerario, itinerario_visita_hito,
+    vw_vias_paradas_detalle, vw_hitos_paradas_cercanas,
+    vw_anclajes_geoespaciales_detalle, vw_itinerarios_visitante_detalle
+TO rol_visitante, rol_guia, rol_comercio, rol_institucion;
+
+GRANT INSERT, UPDATE, DELETE ON itinerario, itinerario_visita_hito TO rol_visitante;
+GRANT USAGE, SELECT ON SEQUENCE seq_itinerario_cod TO rol_visitante;
+
+GRANT EXECUTE ON FUNCTION
+    fn_calcular_distancia_3d_metros(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
+    fn_obtener_anclajes_ra(NUMERIC, NUMERIC, NUMERIC),
+    fn_cursor_paradas_operatividad(VARCHAR, VARCHAR, BOOLEAN, REFCURSOR),
+    fn_cursor_anclajes_ra(NUMERIC, NUMERIC, NUMERIC, REFCURSOR),
+    fn_cursor_itinerarios_visitante(INT, VARCHAR, REFCURSOR)
+TO rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_admin_territorio;
+
+GRANT EXECUTE ON PROCEDURE
+    sp_registrar_itinerario(INT, TIMESTAMP, TIMESTAMP, VARCHAR, VARCHAR),
+    sp_agregar_hito_a_itinerario(VARCHAR, INT, INT, INT)
+TO rol_visitante, rol_admin_territorio;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    via, parada_transporte, hito_cercana_parada,
+    anclaje_geoespacial, itinerario, itinerario_visita_hito
+TO rol_admin_territorio;
+
+GRANT SELECT ON
+    vw_vias_paradas_detalle, vw_hitos_paradas_cercanas,
+    vw_anclajes_geoespaciales_detalle, vw_itinerarios_visitante_detalle
+TO rol_admin_territorio;
+
+GRANT USAGE, SELECT, UPDATE ON SEQUENCE
+    seq_parada_cod, seq_anclaje_id, seq_itinerario_cod
+TO rol_admin_territorio;
+
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO rol_admin_territorio;
+GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA public TO rol_admin_territorio;

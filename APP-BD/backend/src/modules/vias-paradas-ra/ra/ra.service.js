@@ -1,5 +1,6 @@
 import { pool } from '../../../config/db.js';
 import { buildPaginatedResponse, parsePagination } from '../../../utils/queryHelpers.js';
+import { resolveHitoId } from '../utils.js';
 
 const ALLOWED_SORT = {
   id_recurso_3d: 'id_recurso_3d',
@@ -76,12 +77,9 @@ export async function obtenerAnclajesProximos({ lat, lon, alt = 0 }) {
 }
 
 export async function createAnclaje(payload) {
+  const idHito = await resolveHitoId(pool, payload);
   const {
     id_recurso_3d,
-    nombre_estado,
-    nombre_municipio,
-    nombre_parroquia,
-    nombre_hito,
     latitud,
     longitud,
     altitud = 0,
@@ -94,17 +92,14 @@ export async function createAnclaje(payload) {
 
   const { rows } = await pool.query(
     `INSERT INTO anclaje_geoespacial (
-      id_recurso_3d, nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
+      id_recurso_3d, id_hito,
       latitud, longitud, altitud, azimut, inclinacion, rotacion,
       radio_activacion, escala_visualizacion
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    ) VALUES (NULLIF(TRIM($1), ''), $2, $3, $4, $5, $6, $7, $8, $9, $10)
     RETURNING *`,
     [
-      id_recurso_3d,
-      nombre_estado,
-      nombre_municipio,
-      nombre_parroquia,
-      nombre_hito,
+      id_recurso_3d ?? '',
+      idHito,
       latitud,
       longitud,
       altitud,

@@ -60,12 +60,18 @@ export async function obtenerCatalogosModulo() {
     ),
   ]);
 
+  const viasCheck = await pool.query("SELECT to_regclass('public.via') AS rel");
+  const viasRes = viasCheck.rows[0]?.rel
+    ? await pool.query('SELECT nombre_via, tipo_infraestructura FROM via ORDER BY nombre_via ASC')
+    : { rows: [] };
+
   return {
     estados: estadosRes.rows,
     municipios: municipiosRes.rows,
     hitos: hitosRes.rows,
     guias: guiasRes.rows,
     comercios: comerciosRes.rows,
+    vias: viasRes.rows,
     categoriasRuta: CATEGORIAS_RUTA,
     modalidadesRuta: MODALIDADES_RUTA,
   };

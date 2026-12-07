@@ -98,7 +98,7 @@ export default function VisorRaPage() {
     setError('');
     setFeedback('');
     try {
-      await createAnclaje({
+      const res = await createAnclaje({
         ...form,
         latitud: Number(form.latitud),
         longitud: Number(form.longitud),
@@ -109,7 +109,7 @@ export default function VisorRaPage() {
         radio_activacion: Number(form.radio_activacion),
         escala_visualizacion: Number(form.escala_visualizacion),
       });
-      setFeedback(`Anclaje 3D "${form.id_recurso_3d}" creado correctamente.`);
+      setFeedback(`Anclaje 3D "${res.data?.id_recurso_3d || form.id_recurso_3d}" creado correctamente.`);
       setShowModal(false);
       setForm(EMPTY_ANCLAJE);
       fetchAnclajes();

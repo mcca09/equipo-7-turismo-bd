@@ -78,21 +78,21 @@ BEGIN
 
     -- 2.1. Asociar hitos existentes con paradas cercanas y crear anclajes 3D
     FOR v_hito IN
-        SELECT nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-               latitud, longitud, altitud, estado_operativo
-        FROM hito_turistico
-        ORDER BY nombre_estado, nombre_municipio, nombre_hito
+        SELECT h.id_hito, h.nombre_hito, h.latitud, h.longitud, h.altitud, h.estado_operativo
+        FROM hito_turistico h
+        JOIN parroquia p ON p.id_parroquia = h.id_parroquia
+        JOIN municipio m ON m.id_municipio = p.id_municipio
+        JOIN estado e ON e.id_estado = m.id_estado
+        ORDER BY e.nombre_estado, m.nombre_municipio, h.nombre_hito
         LIMIT 8
     LOOP
         v_idx := v_idx + 1;
 
         -- Asociación Hito <-> Parada cercana
         INSERT INTO hito_cercana_parada (
-            nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-            cod_terminal, distancia_metros
+            id_hito, cod_terminal, distancia_metros
         ) VALUES (
-            v_hito.nombre_estado, v_hito.nombre_municipio,
-            v_hito.nombre_parroquia, v_hito.nombre_hito,
+            v_hito.id_hito,
             v_paradas[((v_idx - 1) % array_length(v_paradas, 1)) + 1],
             120.00 + (v_idx * 35.50)
         )
@@ -100,13 +100,12 @@ BEGIN
 
         -- Anclaje 3D Principal (cerca del hito, radio 200 m)
         INSERT INTO anclaje_geoespacial (
-            id_recurso_3d, nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
+            id_recurso_3d, id_hito,
             latitud, longitud, altitud,
             azimut, inclinacion, rotacion, radio_activacion, escala_visualizacion
         ) VALUES (
             'AR-3D-' || LPAD(v_idx::TEXT, 3, '0'),
-            v_hito.nombre_estado, v_hito.nombre_municipio,
-            v_hito.nombre_parroquia, v_hito.nombre_hito,
+            v_hito.id_hito,
             v_hito.latitud + 0.0001000,
             v_hito.longitud - 0.0001000,
             v_hito.altitud + 2.50,
@@ -121,13 +120,12 @@ BEGIN
         -- Segundo Anclaje 3D en los primeros 3 hitos (para probar múltiples anclajes en el mismo radio)
         IF v_idx <= 3 THEN
             INSERT INTO anclaje_geoespacial (
-                id_recurso_3d, nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
+                id_recurso_3d, id_hito,
                 latitud, longitud, altitud,
                 azimut, inclinacion, rotacion, radio_activacion, escala_visualizacion
             ) VALUES (
                 'AR-3D-B' || LPAD(v_idx::TEXT, 2, '0'),
-                v_hito.nombre_estado, v_hito.nombre_municipio,
-                v_hito.nombre_parroquia, v_hito.nombre_hito,
+                v_hito.id_hito,
                 v_hito.latitud - 0.0001500,
                 v_hito.longitud + 0.0001200,
                 v_hito.altitud + 5.00,
@@ -173,36 +171,29 @@ BEGIN
     -- 2.3. Registrar hitos visitados en IT-PRU-001 e IT-PRU-002 (excluyendo cerrados permanentemente)
     v_idx := 0;
     FOR v_hito IN
-        SELECT nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito
-        FROM hito_turistico
-        WHERE estado_operativo <> 'Cerrado permanentemente'
-        ORDER BY nombre_estado, nombre_hito
+        SELECT h.id_hito
+        FROM hito_turistico h
+        JOIN parroquia p ON p.id_parroquia = h.id_parroquia
+        JOIN municipio m ON m.id_municipio = p.id_municipio
+        JOIN estado e ON e.id_estado = m.id_estado
+        WHERE h.estado_operativo <> 'Cerrado permanentemente'
+        ORDER BY e.nombre_estado, h.nombre_hito
         LIMIT 3
     LOOP
         v_idx := v_idx + 1;
 
         INSERT INTO itinerario_visita_hito (
-            cod_itinerario, id_visitante,
-            nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-            orden_visita
+            cod_itinerario, id_visitante, id_hito, orden_visita
         ) VALUES (
-            'IT-PRU-001', v_visitante_1,
-            v_hito.nombre_estado, v_hito.nombre_municipio,
-            v_hito.nombre_parroquia, v_hito.nombre_hito,
-            v_idx
+            'IT-PRU-001', v_visitante_1, v_hito.id_hito, v_idx
         )
         ON CONFLICT DO NOTHING;
 
         IF v_idx <= 2 THEN
             INSERT INTO itinerario_visita_hito (
-                cod_itinerario, id_visitante,
-                nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-                orden_visita
+                cod_itinerario, id_visitante, id_hito, orden_visita
             ) VALUES (
-                'IT-PRU-002', v_visitante_1,
-                v_hito.nombre_estado, v_hito.nombre_municipio,
-                v_hito.nombre_parroquia, v_hito.nombre_hito,
-                v_idx
+                'IT-PRU-002', v_visitante_1, v_hito.id_hito, v_idx
             )
             ON CONFLICT DO NOTHING;
         END IF;
@@ -259,11 +250,14 @@ BEGIN
     RAISE NOTICE 'PASS [1c]: Parada % y vía temporal eliminadas correctamente.', v_cod_parada_nueva;
 
     -- PRUEBA 2 (Positiva): Motor RA 3D (REQ-VA-01) usando coordenadas del primer hito
-    SELECT latitud, longitud, altitud
+    SELECT h.latitud, h.longitud, h.altitud
     INTO v_hito_prueba
-    FROM hito_turistico
-    WHERE estado_operativo <> 'Cerrado permanentemente'
-    ORDER BY nombre_estado, nombre_municipio, nombre_hito
+    FROM hito_turistico h
+    JOIN parroquia p ON p.id_parroquia = h.id_parroquia
+    JOIN municipio m ON m.id_municipio = p.id_municipio
+    JOIN estado e ON e.id_estado = m.id_estado
+    WHERE h.estado_operativo <> 'Cerrado permanentemente'
+    ORDER BY e.nombre_estado, m.nombre_municipio, h.nombre_hito
     LIMIT 1;
 
     SELECT COUNT(*)
@@ -294,11 +288,11 @@ BEGIN
     -- PRUEBA 5 (Negativa - Regla 4.4.5): Azimut fuera de [0, 360) en anclaje_geoespacial
     BEGIN
         INSERT INTO anclaje_geoespacial (
-            id_recurso_3d, nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
+            id_recurso_3d, id_hito,
             latitud, longitud, altitud, azimut, inclinacion, rotacion,
             radio_activacion, escala_visualizacion
         )
-        SELECT 'AR-INVALIDO', nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
+        SELECT 'AR-INVALIDO', id_hito,
                latitud, longitud, altitud, 360.00, 0.00, 0.00, 50.00, 1.00
         FROM hito_turistico LIMIT 1;
         RAISE EXCEPTION 'ERROR: Debió fallar chk_anclaje_azimut.';

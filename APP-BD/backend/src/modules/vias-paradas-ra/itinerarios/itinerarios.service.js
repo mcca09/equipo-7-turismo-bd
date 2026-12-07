@@ -1,5 +1,6 @@
 import { pool, withTransaction } from '../../../config/db.js';
 import { buildPaginatedResponse, parsePagination } from '../../../utils/queryHelpers.js';
+import { resolveHitoId } from '../utils.js';
 
 const ALLOWED_SORT = {
   cod_itinerario: 'cod_itinerario',
@@ -63,11 +64,16 @@ export async function getItinerarioByCodigo(codItinerario) {
       [codItinerario]
     ),
     pool.query(
-      `SELECT cod_itinerario, id_visitante, nombre_estado, nombre_municipio,
-              nombre_parroquia, nombre_hito, orden_visita
-       FROM itinerario_visita_hito
-       WHERE cod_itinerario = $1
-       ORDER BY orden_visita ASC`,
+      `SELECT ivh.cod_itinerario, ivh.id_visitante, ivh.id_hito,
+              e.nombre_estado, m.nombre_municipio, pa.nombre_parroquia, h.nombre_hito,
+              ivh.orden_visita
+       FROM itinerario_visita_hito ivh
+       JOIN hito_turistico h ON h.id_hito = ivh.id_hito
+       JOIN parroquia pa     ON pa.id_parroquia = h.id_parroquia
+       JOIN municipio m      ON m.id_municipio = pa.id_municipio
+       JOIN estado e         ON e.id_estado = m.id_estado
+       WHERE ivh.cod_itinerario = $1
+       ORDER BY ivh.orden_visita ASC`,
       [codItinerario]
     ),
   ]);
@@ -107,19 +113,15 @@ export async function createItinerario(payload) {
 
     for (let i = 0; i < hitos.length; i += 1) {
       const h = hitos[i];
+      const idHito = await resolveHitoId(client, h);
       await client.query(
         `INSERT INTO itinerario_visita_hito (
-          cod_itinerario, id_visitante,
-          nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-          orden_visita
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          cod_itinerario, id_visitante, id_hito, orden_visita
+        ) VALUES ($1, $2, $3, $4)`,
         [
           codigo,
           id_visitante,
-          h.nombre_estado,
-          h.nombre_municipio,
-          h.nombre_parroquia,
-          h.nombre_hito,
+          idHito,
           h.orden_visita ?? i + 1,
         ]
       );
@@ -150,48 +152,29 @@ export async function updateEstadoItinerario(codItinerario, estadoRecorrido) {
 }
 
 export async function agregarHitoAItinerario(codItinerario, payload) {
-  const {
-    id_visitante,
-    nombre_estado,
-    nombre_municipio,
-    nombre_parroquia,
-    nombre_hito,
-    orden_visita,
-  } = payload;
+  const { id_visitante, orden_visita } = payload;
+  const idHito = await resolveHitoId(pool, payload);
 
   const { rows } = await pool.query(
     `INSERT INTO itinerario_visita_hito (
-      cod_itinerario, id_visitante,
-      nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito,
-      orden_visita
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+      cod_itinerario, id_visitante, id_hito, orden_visita
+    ) VALUES ($1, $2, $3, $4)
     RETURNING *`,
-    [
-      codItinerario,
-      id_visitante,
-      nombre_estado,
-      nombre_municipio,
-      nombre_parroquia,
-      nombre_hito,
-      orden_visita,
-    ]
+    [codItinerario, id_visitante, idHito, orden_visita]
   );
 
   return rows[0];
 }
 
 export async function quitarHitoDeItinerario(codItinerario, payload) {
-  const { nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito } = payload;
+  const idHito = await resolveHitoId(pool, payload);
 
   const { rows } = await pool.query(
     `DELETE FROM itinerario_visita_hito
      WHERE cod_itinerario = $1
-       AND nombre_estado = $2
-       AND nombre_municipio = $3
-       AND nombre_parroquia = $4
-       AND nombre_hito = $5
+       AND id_hito = $2
      RETURNING *`,
-    [codItinerario, nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito]
+    [codItinerario, idHito]
   );
 
   if (!rows.length) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ALL_SCREENS, BOTTOM_TABS } from './modules/registry.js';
 import PhoneShell from './shared/components/PhoneShell.jsx';
 import Toast from './shared/components/Toast.jsx';
@@ -17,11 +17,11 @@ function AppContent() {
   const timerRef = useRef(null);
   const prevUserIdRef = useRef(user?.id_usuario ?? null);
 
-  const notify = (message, type = 'success') => {
+  const notify = useCallback((message, type = 'success') => {
     setToast({ message, type });
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setToast(null), 3600);
-  };
+  }, []);
 
   useEffect(() => {
     const currentId = user?.id_usuario ?? null;

@@ -24,13 +24,13 @@
 }
 
 .topbar-inner {
-  max-width: 1120px;
+  max-width: 1260px;
   margin: 0 auto;
-  padding: 9px 18px;
+  padding: 9px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
 }
 
 .brand-btn {
@@ -43,6 +43,7 @@
   color: var(--green-900);
   text-align: left;
   padding: 2px 0;
+  flex-shrink: 0;
 }
 
 .brand-mark {
@@ -74,7 +75,15 @@
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.desktop-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .desktop-nav-btn {
@@ -82,13 +91,15 @@
   border: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 13px;
+  gap: 6px;
+  padding: 7px 10px;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-700);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -107,6 +118,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .layout-toggle-btn {

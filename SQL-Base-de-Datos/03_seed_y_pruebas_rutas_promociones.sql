@@ -236,7 +236,7 @@ BEGIN
         );
 
         CALL sp_reportar_incidencia(
-            v_inst_ccs, NULL, 'Av. Universidad', 'Tramo Esquina San Francisco - Plaza Bolívar',
+            v_inst_ccs, NULL, 'Av. Universidad (Caracas)', 'Tramo Esquina San Francisco - Plaza Bolívar',
             LOCALTIMESTAMP + INTERVAL '2 days',
             'Mantenimiento preventivo de alumbrado público y limpieza de drenajes.',
             'bajo', v_nro_inc
