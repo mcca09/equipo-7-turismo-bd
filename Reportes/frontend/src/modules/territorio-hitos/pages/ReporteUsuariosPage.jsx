@@ -14,7 +14,6 @@ export default function ReporteUsuariosPage({ catalogos, notify, refreshTick = 0
   const [idMunicipio, setIdMunicipio] = useState('');
   const [idParroquia, setIdParroquia] = useState('');
   const [query, setQuery] = useState('');
-  const [mode, setMode] = useState('cursor');
 
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({
@@ -41,7 +40,7 @@ export default function ReporteUsuariosPage({ catalogos, notify, refreshTick = 0
       total_usuarios: 0,
     }
   );
-  const [source, setSource] = useState('fn_cursor_usuarios_por_parroquia (REFCURSOR)');
+  const [source, setSource] = useState('fn_reporte_usuarios_por_parroquia');
   const [loading, setLoading] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [error, setError] = useState('');
@@ -82,13 +81,13 @@ export default function ReporteUsuariosPage({ catalogos, notify, refreshTick = 0
       id_municipio: overrides.id_municipio ?? idMunicipio,
       id_parroquia: overrides.id_parroquia ?? idParroquia,
       q: overrides.q ?? query,
-      mode: overrides.mode ?? mode,
+      mode: 'function',
       sortBy: overrides.sortBy ?? meta.sortBy,
       sortDir: overrides.sortDir ?? meta.sortDir,
       page: overrides.page ?? meta.page,
       limit: overrides.limit ?? meta.limit,
     }),
-    [idEstado, idMunicipio, idParroquia, query, mode, meta.sortBy, meta.sortDir, meta.page, meta.limit]
+    [idEstado, idMunicipio, idParroquia, query, meta.sortBy, meta.sortDir, meta.page, meta.limit]
   );
 
   const fetchReport = useCallback(
@@ -122,7 +121,7 @@ export default function ReporteUsuariosPage({ catalogos, notify, refreshTick = 0
 
   useEffect(() => {
     fetchReport({ page: 1 });
-  }, [idEstado, idMunicipio, idParroquia, query, mode, refreshTick]);
+  }, [idEstado, idMunicipio, idParroquia, query, refreshTick]);
 
   const handleEstadoChange = (newIdEstado) => {
     setIdEstado(newIdEstado);
@@ -438,22 +437,6 @@ export default function ReporteUsuariosPage({ catalogos, notify, refreshTick = 0
           </div>
 
           <div className="toolbar-actions">
-            <button
-              type="button"
-              className={`btn-sm ${mode === 'cursor' ? 'active' : ''}`}
-              onClick={() => setMode('cursor')}
-              title="Consultar mediante cursor explícito REFCURSOR (fn_cursor_usuarios_por_parroquia)"
-            >
-              Cursor REFCURSOR
-            </button>
-            <button
-              type="button"
-              className={`btn-sm ${mode === 'function' ? 'active' : ''}`}
-              onClick={() => setMode('function')}
-              title="Consultar mediante fn_reporte_usuarios_por_parroquia"
-            >
-              Función SQL
-            </button>
             <button type="button" className="btn-outline" onClick={handleExportCsv}>
               <NavIcon name="download" size={15} />
               <span>CSV</span>

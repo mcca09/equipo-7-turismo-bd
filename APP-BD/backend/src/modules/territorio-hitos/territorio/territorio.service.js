@@ -294,10 +294,14 @@ export async function eliminarParroquia({ id_parroquia }) {
     if (parRes.rowCount === 0) return false;
 
     const par = parRes.rows[0];
-    const [parCountRes, hitosRes] = await Promise.all([
-      client.query('SELECT COUNT(*)::INT AS total FROM parroquia WHERE id_municipio = $1', [par.id_municipio]),
-      client.query('SELECT COUNT(*)::INT AS total FROM hito_turistico WHERE id_parroquia = $1', [idPar]),
-    ]);
+    const parCountRes = await client.query(
+      'SELECT COUNT(*)::INT AS total FROM parroquia WHERE id_municipio = $1',
+      [par.id_municipio]
+    );
+    const hitosRes = await client.query(
+      'SELECT COUNT(*)::INT AS total FROM hito_turistico WHERE id_parroquia = $1',
+      [idPar]
+    );
 
     if ((parCountRes.rows[0]?.total || 0) <= 1) {
       const err = new Error(
@@ -341,17 +345,21 @@ export async function eliminarMunicipio({ id_municipio }) {
     if (munRes.rowCount === 0) return false;
 
     const mun = munRes.rows[0];
-    const [estCountRes, hitoCountRes, guiaCountRes] = await Promise.all([
-      client.query('SELECT COUNT(*)::INT AS total FROM municipio WHERE id_estado = $1', [mun.id_estado]),
-      client.query(
-        `SELECT COUNT(*)::INT AS total
-         FROM hito_turistico h
-         JOIN parroquia p ON p.id_parroquia = h.id_parroquia
-         WHERE p.id_municipio = $1`,
-        [idMun]
-      ),
-      client.query('SELECT COUNT(*)::INT AS total FROM guia WHERE id_municipio_zona = $1', [idMun]),
-    ]);
+    const estCountRes = await client.query(
+      'SELECT COUNT(*)::INT AS total FROM municipio WHERE id_estado = $1',
+      [mun.id_estado]
+    );
+    const hitoCountRes = await client.query(
+      `SELECT COUNT(*)::INT AS total
+       FROM hito_turistico h
+       JOIN parroquia p ON p.id_parroquia = h.id_parroquia
+       WHERE p.id_municipio = $1`,
+      [idMun]
+    );
+    const guiaCountRes = await client.query(
+      'SELECT COUNT(*)::INT AS total FROM guia WHERE id_municipio_zona = $1',
+      [idMun]
+    );
 
     if ((estCountRes.rows[0]?.total || 0) <= 1) {
       const err = new Error(
